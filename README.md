@@ -13,11 +13,11 @@ Download Eloterm from the [releases page](https://github.com/agneliox/eloterm/re
 download the package, then install it (the first command only saves the file):
 
 ```bash
-curl -LO https://github.com/agneliox/eloterm/releases/download/v0.1.15/eloterm-0.1.15-amd64.deb
+curl -LO https://github.com/agneliox/eloterm/releases/download/v0.1.16/eloterm-0.1.16-amd64.deb
 ```
 
 ```bash
-sudo apt install ./eloterm-0.1.15-amd64.deb
+sudo apt install ./eloterm-0.1.16-amd64.deb
 ```
 
 Any Linux (AppImage), macOS (Apple silicon and Intel) and Windows, checking a download, and getting past the warnings
