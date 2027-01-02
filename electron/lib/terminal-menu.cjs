@@ -1,8 +1,15 @@
 // The terminal's right-click menu (RFC 0003), as a menu template: the same commands people know from VS Code's terminal
 // and other terminals, for the pane that was clicked. `run(action)` returns the click handler that sends the action to
-// the window; `state.selection` says whether text is selected; `state.ai` whether an AI provider is chosen.
-function terminalMenuTemplate(run, { selection = false, ai = true } = {}) {
+// the window; `state.selection` says whether text is selected; `state.ai` whether an AI provider is chosen;
+// `state.link` whether a link was clicked (RFC 0016).
+function terminalMenuTemplate(run, { selection = false, ai = true, link = false } = {}) {
   return [
+    ...(link ? [
+      { label: 'Open Link in Eloterm', click: run('link-here') },
+      { label: 'Open Link in Browser', click: run('link-browser') },
+      { label: 'Copy Link', click: run('link-copy') },
+      { type: 'separator' },
+    ] : []),
     { label: 'Explain Selection', enabled: selection && ai, click: run('explain-selection') },
     { label: 'Ask the Assistant', click: run('assistant') },
     { type: 'separator' },

@@ -4,7 +4,7 @@
 - **Module**: Command line (`eloterm` commands in any terminal)
 - **Needs**: RFC 0002 (the Eloterm host), RFC 0005 (device sign-in), RFC 0006 (history), RFC 0009 (live sessions),
   RFC 0010 (approval, keys, secrets)
-- **Updated**: 27 December 2026
+- **Updated**: 2 January 2027 (`eloterm browse`)
 
 ## 1. Summary
 
@@ -34,6 +34,7 @@ desktop app, and the other way round, on a machine that has both.
 | `eloterm devices` | Lists devices waiting for approval and approved devices, with their fingerprints; `eloterm approve <id>`, `eloterm deny <id>`, `eloterm revoke <id>` act on them. |
 | `eloterm pair` | Shows the pairing QR code (RFC 0009) as text, for adding a phone that is not signed in. |
 | `eloterm status` | Signed in or not, the server, live sessions on or off, connected devices, the host's version. |
+| `eloterm browse <address>` | Opens a web page in the Eloterm window, over the pane it is typed in (RFC 0016). It needs the window open on the same machine. |
 | `eloterm host stop` | Ends the host and every session in it, after asking (as **End all sessions now** does). |
 
 **Rules it must keep.**

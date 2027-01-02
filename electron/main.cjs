@@ -71,6 +71,7 @@ host.on('event', (event) => {
     return
   }
   if (event.t === 'control?') return // for agent-control.cjs, not the page
+  if (event.t === 'browse' && !event.id) showWindow() // `eloterm browse` typed in another terminal app (RFC 0016)
   if (event.t === 'sessions') {
     localSessions = event.sessions
     send('host:event', { ...event, sessions: withRemote(event.sessions) })
@@ -176,7 +177,7 @@ function registerCore() {
   ipcMain.handle('app:popup-menu', (_event, kind, x, y, state) => {
     const run = (action) => () => send('menu:action', action)
     const menu = kind === 'pane' ? paneMenu(run)
-      : kind === 'terminal' ? Menu.buildFromTemplate(terminalMenuTemplate(run, { selection: Boolean(state?.selection), ai: Boolean(settings.get().ai.provider) }))
+      : kind === 'terminal' ? Menu.buildFromTemplate(terminalMenuTemplate(run, { selection: Boolean(state?.selection), link: Boolean(state?.link), ai: Boolean(settings.get().ai.provider) }))
       : kind === 'app' ? Menu.getApplicationMenu() : null
     if (!menu || !mainWindow) return false
     menu.popup({ window: mainWindow, x: Math.max(0, Math.round(Number(x) || 0)), y: Math.max(0, Math.round(Number(y) || 0)) })
@@ -231,7 +232,7 @@ function registerCore() {
 }
 
 function loadFeatures() {
-  for (const name of ['git', 'ai', 'account', 'workspaces', 'runbooks', 'sync', 'remote-machines', 'updates', 'extensions', 'command-notices', 'agent-control', 'files', 'ports', 'guard', 'recordings']) {
+  for (const name of ['git', 'ai', 'account', 'workspaces', 'runbooks', 'sync', 'remote-machines', 'updates', 'extensions', 'command-notices', 'agent-control', 'files', 'ports', 'guard', 'recordings', 'browser']) {
     try {
       require(`./features/${name}.cjs`).register(context)
     } catch (error) {
@@ -291,6 +292,7 @@ function buildMenu() {
       submenu: [
         { label: 'New Terminal', accelerator: 'Ctrl+Shift+T', click: run('new-tab') },
         { label: 'New Private Terminal', accelerator: 'Ctrl+Shift+P', click: run('new-private-tab') },
+        { label: 'Open Web Page…', accelerator: 'Ctrl+Shift+L', click: run('browse') },
         { label: 'Close Terminal', accelerator: 'Ctrl+Shift+W', click: run('close-tab') },
         { label: 'Rename Terminal…', click: run('rename-tab') },
         { type: 'separator' },
@@ -407,7 +409,8 @@ function createWindow() {
 
   mainWindow.setMenuBarVisibility(false)
 
-  // Links in the page open in the system browser, never inside the app (RFC 0005).
+  // The window itself never leaves the app: its links open in the system browser. Web pages in a pane are views of their
+  // own, kept apart from it (RFC 0016, electron/features/browser.cjs).
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//.test(url)) shell.openExternal(url)
     return { action: 'deny' }

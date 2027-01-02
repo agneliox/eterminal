@@ -1,15 +1,15 @@
-// The ports programs in the terminals listen on (RFC 0003): open one in the browser, go to its terminal, stop it.
+// The ports programs in the terminals listen on (RFC 0003): open one in a pane (RFC 0016) or the browser, go to its terminal, stop it.
 import { useCallback, useEffect, useState } from 'react'
-import { ExternalLink, Square } from 'lucide-react'
+import { AppWindow, ExternalLink, Square } from 'lucide-react'
 import { eloterm, errorText } from '../bus'
 import type { Port } from '../types'
 
-type Props = { nameOf: (sessionId: string) => string; onShow: (sessionId: string) => void }
+type Props = { nameOf: (sessionId: string) => string; onShow: (sessionId: string) => void; onOpen: (url: string) => void }
 
 const ANYWHERE = new Set(['0.0.0.0', '::', '127.0.0.1', '::1'])
 const urlOf = (p: Port) => `http://${ANYWHERE.has(p.address) ? 'localhost' : p.address.includes(':') ? `[${p.address}]` : p.address}:${p.port}`
 
-export function PortsList({ nameOf, onShow }: Props) {
+export function PortsList({ nameOf, onShow, onOpen }: Props) {
   const [ports, setPorts] = useState<Port[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [stopping, setStopping] = useState<string | null>(null)
@@ -47,7 +47,8 @@ export function PortsList({ nameOf, onShow }: Props) {
             ) : (
               <>
                 <button className="link-button port-tab" onClick={() => onShow(p.sessionId)} title="Go to this terminal">{nameOf(p.sessionId)}</button>
-                <button className="pane-action" aria-label={`Open port ${p.port} in the browser`} title={`Open ${urlOf(p)}`} onClick={() => eloterm()?.app.openExternal(urlOf(p)).catch((e) => setError(errorText(e)))}><ExternalLink size={13} /></button>
+                <button className="pane-action" aria-label={`Open port ${p.port} in this pane`} title={`Open ${urlOf(p)} in this pane`} onClick={() => onOpen(urlOf(p))}><AppWindow size={13} /></button>
+                <button className="pane-action" aria-label={`Open port ${p.port} in the browser`} title={`Open ${urlOf(p)} in your browser`} onClick={() => eloterm()?.app.openExternal(urlOf(p)).catch((e) => setError(errorText(e)))}><ExternalLink size={13} /></button>
                 <button className="pane-action" aria-label={`Stop ${p.name} on port ${p.port}`} title="Stop this program" onClick={() => setStopping(key)}><Square size={12} /></button>
               </>
             )}

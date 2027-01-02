@@ -1,6 +1,6 @@
 // The command names that make `eloterm` run the command line instead of the window (RFC 0013). Kept apart so the
 // window can check them without loading the command line.
-const COMMANDS = ['share', 'attach', 'ls', 'new', 'login', 'logout', 'devices', 'approve', 'deny', 'revoke', 'pair', 'status', 'host', 'help']
+const COMMANDS = ['share', 'attach', 'ls', 'new', 'login', 'logout', 'devices', 'approve', 'deny', 'revoke', 'pair', 'status', 'host', 'browse', 'help']
 
 // Switches that are answered by the command line on their own (`eloterm --version`, `eloterm --help`).
 const SWITCHES = ['--version', '--help', '-h']

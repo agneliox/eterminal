@@ -10,7 +10,7 @@ const repo = path.join(__dirname, '..')
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const skip = fs.existsSync(path.join(repo, 'dist', 'index.html')) ? false : 'run npm run build first'
 
-async function openWindow(root, { settings = {}, env: extra = {}, width = 1280, height = 800 } = {}) {
+async function openWindow(root, { settings = {}, env: extra = {}, width = 1280, height = 800, inspect = false } = {}) {
   const home = path.join(root, 'home')
   fs.mkdirSync(home, { recursive: true })
   const dirs = { ELOTERM_CONFIG_DIR: path.join(root, 'config'), ELOTERM_DATA_DIR: path.join(root, 'data'), ELOTERM_RUNTIME_DIR: path.join(root, 'run') }
@@ -21,12 +21,13 @@ async function openWindow(root, { settings = {}, env: extra = {}, width = 1280, 
   delete env.VITE_DEV_SERVER_URL
   const flags = [...(process.platform === 'linux' ? ['--ozone-platform=headless', '--ozone-override-screen-size=1400,900'] : []), '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding']
   const log = fs.openSync(path.join(root, 'app.log'), 'a')
-  const app = spawn(require('electron'), [repo, '--remote-debugging-port=0', ...flags], { env, stdio: ['ignore', log, log] })
+  const app = spawn(require('electron'), [...(inspect ? ['--inspect=0'] : []), repo, '--remote-debugging-port=0', ...flags], { env, stdio: ['ignore', log, log] })
   let target
+  let port
   for (let i = 0; i < 80 && !target; i++) {
     try {
       // the system picks a free port and Chromium prints it, so windows open at the same time never share one
-      const port = /DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)/.exec(fs.readFileSync(path.join(root, 'app.log'), 'utf8'))[1]
+      port = /DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)/.exec(fs.readFileSync(path.join(root, 'app.log'), 'utf8'))[1]
       target = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === 'page')
     } catch {
       // not up yet
@@ -115,7 +116,45 @@ async function openWindow(root, { settings = {}, env: extra = {}, width = 1280, 
   }
   await waitFor(`Boolean(document.querySelector('.xterm-screen')) && /[$#]/.test(${rows})`, 'a prompt')
 
+  // a web page open in a pane (RFC 0016): what runs inside it, and where it is in the window
+  const webPage = async (address) => {
+    let found
+    for (let i = 0; i < 80 && !found; i++) {
+      found = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.url.startsWith(address))
+      if (!found) await sleep(100)
+    }
+    if (!found) throw new Error(`no page is open at ${address}`)
+    const socket = new WebSocket(found.webSocketDebuggerUrl)
+    await new Promise((resolve) => socket.on('open', resolve))
+    const answers = new Map()
+    let n = 0
+    socket.on('message', (raw) => { const m = JSON.parse(raw); answers.get(m.id)?.(m.result) })
+    const ask = (method, params) => new Promise((resolve) => { answers.set(++n, resolve); socket.send(JSON.stringify({ id: n, method, params })) })
+    return {
+      send: ask,
+      evaluate: async (expression, userGesture = false) => (await ask('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture }))?.result?.value,
+      shot: async (file) => fs.writeFileSync(path.join(root, `${file}.png`), Buffer.from((await ask('Page.captureScreenshot', { format: 'png' })).data, 'base64')),
+      close: () => socket.close(),
+    }
+  }
+
+  // runs in the main process (with `inspect`), for what Chrome's protocol cannot do: keys go through Electron there
+  let inMain = null
+  const main = async (expression) => {
+    if (!inMain) {
+      const address = /Debugger listening on (ws:\/\/\S+)/.exec(fs.readFileSync(path.join(root, 'app.log'), 'utf8'))[1]
+      inMain = new WebSocket(address)
+      await new Promise((resolve) => inMain.on('open', resolve))
+    }
+    const result = new Promise((resolve) => inMain.once('message', (raw) => resolve(JSON.parse(raw).result)))
+    inMain.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: `{ const electron = process.mainModule.require('electron'); ${expression} }`, returnByValue: true, awaitPromise: true } }))
+    const r = await result
+    if (r?.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text)
+    return r?.result?.value
+  }
+
   const close = async () => {
+    inMain?.close()
     ws.close()
     const gone = new Promise((resolve) => app.once('exit', resolve))
     app.kill()
@@ -130,7 +169,7 @@ async function openWindow(root, { settings = {}, env: extra = {}, width = 1280, 
       setTimeout(resolve, 2000)
     })
   }
-  return { home, dirs, send, evaluate, waitFor, shot, click, button, type, key, host, rows, run, size, errors, close }
+  return { home, dirs, send, evaluate, waitFor, shot, click, button, type, key, host, rows, run, size, errors, webPage, main, close }
 }
 
 module.exports = { openWindow, sleep, skip }

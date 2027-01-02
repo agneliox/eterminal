@@ -2,7 +2,7 @@
 
 - **Status**: Accepted; built in part (25 December 2026)
 - **Module**: Cross-cutting: secrets, data leaving the device, AI permissions
-- **Updated**: 2 January 2027 (notices on the computer and the phone; agents answered from another device; runbooks, recordings, the production guard; files
+- **Updated**: 2 January 2027 (web pages in a pane; notices on the computer and the phone; agents answered from another device; runbooks, recordings, the production guard; files
   from SSH terminals and shell integration there)
 
 ## 1. Summary
@@ -32,6 +32,7 @@ other RFCs point to; the window's own rules are in [RFC 0002](0002-architecture-
 | Session traffic | Attaching from another device | Relay, end-to-end encrypted (RFC 0009) |
 | Notices for the person's phone (a command with secrets masked, how it ended) | Turned on from that phone, and the person is away from the computer | The phone's push service (Google, Apple, Mozilla or Microsoft), end-to-end encrypted; not the Eloterm server (RFC 0009) |
 | Update checks (the installed version, as any download from GitHub does) | Automatic checks are on (asked once in installed builds), or the person chooses Help → Check for Updates | GitHub Releases of the project (RFC 0002) |
+| Web addresses and searches | The person opens a page in a pane | The site itself; words typed as an address go to DuckDuckGo (RFC 0016) |
 | Usage statistics and crash reports | Only if the person opts in | Eloterm, without commands, paths or output |
 
 - Before AI receives terminal output, the person can see exactly what will be sent. A tab can be marked **No AI**.
@@ -51,6 +52,10 @@ other RFCs point to; the window's own rules are in [RFC 0002](0002-architecture-
   network, and keys (`~/.ssh`, cloud credentials), Eloterm's own data and the host's socket hidden (RFC 0008).
 - Outside agents reach Eloterm's terminals only when the person turns it on and allows each agent; they can read (secrets
   masked) and propose a command, never run or type, and never see private tabs (RFC 0008).
+
+**Web pages in a pane** (RFC 0016): each runs in a sandboxed process with storage of its own and no way to reach terminals,
+files, settings or secrets. Camera, microphone, location, notifications, devices and downloads are refused. Cookies stay on
+the device until cleared in Settings; pages in a private terminal keep nothing. Program output cannot open a page.
 
 **Files from SSH terminals** (RFC 0003): fetched only on the person's click, over a second connection by their own `ssh`.
 Eloterm sees no password or key, and turns off agent, X11 and port forwarding for it. The address and options come from the
@@ -127,6 +132,7 @@ same, so the panel says to show it only to one's own phone, names the device tha
 | Update checks are asked for once (26 December 2026) | A check reaches GitHub, so it waits for the person's answer like any other data leaving the device; a check they start themselves always runs. electron-updater checks each download against the SHA-512 in the release's update file. |
 | An update downloads and installs only on the person's click (27 December 2026) | A check only finds out; downloading, installing and restarting each wait for a click. Installing a .deb needs root, so it goes through pkexec, the system's password prompt; the password never passes through Eloterm. The .deb is checked against GitHub's sha256 digest before it can be installed. |
 | Private tabs share at most their folder with AI (25 December 2026) | Replaces "send nothing": the person can still ask a general question from a private tab. |
+| Web pages are kept apart from the window (2 January 2027) | A page from the internet is the least trusted thing Eloterm shows, so it gets no bridge, its own storage and no permissions except copying after a click. Chromium's security fixes now need quick releases (RFC 0016). |
 | A recording keeps what the screen showed, secrets included (2 January 2027) | It never leaves the device by itself, and the dialog says so; the exported copy is masked (RFC 0015). |
 | The production guard is a reminder, not a security boundary (2 January 2027) | It catches common slips. Access on the server is what stops a command (RFC 0003). |
 

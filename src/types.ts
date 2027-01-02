@@ -67,6 +67,7 @@ export type HostEvent =
   | { t: 'agents'; status: AgentsStatus }
   | { t: 'machines'; machines: MachineState[] }
   | { t: 'show-session'; id: string }
+  | { t: 'browse'; id: string | null; url: string }
   | { t: 'recording-stopped'; id: string; reason: 'person' | 'ended' | 'full' | 'disk' }
   | { t: 'host-disconnected' }
   | { t: 'host-reconnected' }
@@ -131,6 +132,7 @@ export type Settings = {
   notifications: { commands: boolean; minSeconds: number }
   editor: string
   guard: { hosts: string[] }
+  browser: { links: 'system' | 'eloterm' }
   workspace: Workspace | null
   updates: { auto: boolean | null }
   extensions?: { registry: string; wanted: string[]; settings: Record<string, unknown> }
@@ -149,6 +151,17 @@ export type Profile =
 
 // A named list of commands run one after another (RFC 0014).
 export type Runbook = { id: string; name: string; steps: string[]; updatedAt: number }
+
+// A web page open over a terminal (RFC 0016); an empty address is a page still to be chosen.
+export type WebPage = { url: string; title: string; loading: boolean; error: string | null; canBack: boolean; canForward: boolean; private: boolean }
+export type PageRect = { x: number; y: number; width: number; height: number }
+export type BrowserEvent =
+  | { type: 'state'; pane: string; page: WebPage | null }
+  | { type: 'found'; pane: string; count: number; at: number }
+  | { type: 'key'; pane: string; action: 'address' | 'find' | 'close' }
+  | { type: 'focus'; pane: string }
+  | { type: 'activity'; pane: string }
+  | { type: 'notice'; text: string }
 
 // A port one of the person's terminals listens on (RFC 0003).
 export type Port = { port: number; address: string; pid: number; name: string; command: string; sessionId: string }
@@ -350,6 +363,17 @@ export type ElotermBridge = {
     editors: () => Promise<{ id: string; name: string }[]>
   }
   ports: { list: () => Promise<Port[]>; stop: (port: { port: number; pid: number; sessionId: string }) => Promise<boolean> }
+  browser: {
+    open: (pane: string, address?: string) => Promise<void>
+    link: (pane: string, url: string) => Promise<void> // a clicked link, opened where the settings say
+    close: (pane: string) => Promise<void>
+    place: (pane: string, rect: PageRect | null) => Promise<void>
+    still: (pane: string) => Promise<string | null> // takes the page off the screen and gives a picture of it
+    act: (pane: string, action: 'back' | 'forward' | 'reload' | 'stop' | 'focus' | 'copy' | 'paste' | 'select-all' | 'external' | 'find-end') => Promise<void>
+    find: (pane: string, text: string, options?: { forward?: boolean; next?: boolean }) => Promise<void>
+    clear: () => Promise<boolean>
+    onEvent: (cb: (e: BrowserEvent) => void) => Unsubscribe
+  }
   guard: { check: (lines: string[]) => Promise<{ command: string; reason: string } | null> }
   secrets: { set: (name: string, value: string | null) => Promise<boolean>; has: (name: string) => Promise<boolean> }
   // the clipboard through Electron; `selection` is Linux's primary selection (RFC 0003)
@@ -362,7 +386,7 @@ export type ElotermBridge = {
     openExternal: (url: string) => Promise<void>
     notify: (title: string, body: string) => Promise<boolean>
     endAllSessions: () => Promise<boolean>
-    popupMenu: (kind: 'app' | 'pane' | 'terminal', x: number, y: number, state?: { selection: boolean }) => Promise<boolean>
+    popupMenu: (kind: 'app' | 'pane' | 'terminal', x: number, y: number, state?: { selection: boolean; link?: boolean }) => Promise<boolean>
     onTheme: (cb: (dark: boolean) => void) => Unsubscribe
     onMenu: (cb: (action: string) => void) => Unsubscribe
   }

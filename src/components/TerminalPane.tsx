@@ -33,6 +33,7 @@ export type PaneHandle = {
   writeInput: (text: string) => void
   promptColumn: () => number | null // where an empty prompt of a named machine ends, when one shows
   receive: (data: string) => void // what was typed in another pane of the tab (RFC 0003)
+  link: () => string | null // the web link the right-click menu was opened on
   jump: (step: -1 | 1) => boolean
   copyOutput: () => 'copied' | 'empty' | 'none'
   toggleFolds: () => 'folded' | 'shown' | 'none'
@@ -47,6 +48,7 @@ type Props = {
   dark: boolean
   appearance: TerminalAppearance
   focused: boolean
+  covered: boolean // a web page is over it (RFC 0016)
   ctrlR: boolean
   onFocus: () => void
   onShortcut: (action: string) => void
@@ -57,6 +59,7 @@ type Props = {
   remoteShell: string | null // the same, once its shell has shell integration (RFC 0006)
   onRemotePrompt: () => void // the other machine's shell shows its prompt, for the first time in this connection
   onOpenFile: (target: FileTarget) => void
+  onOpenLink: (url: string) => void
   production: string | null // the production host it is on (RFC 0003)
   onDestructive: (command: string, reason: string) => Promise<boolean>
   typingInAll: boolean
@@ -72,7 +75,7 @@ function appShortcut(event: KeyboardEvent, ctrlR: boolean): string | null {
   if (event.type !== 'keydown') return null
   const key = event.key.toLowerCase()
   if (event.ctrlKey && event.shiftKey) {
-    const map: Record<string, string> = { t: 'new-tab', w: 'close-tab', d: 'split-right', e: 'split-down', c: 'copy', v: 'paste', f: 'find', b: 'toggle-panel', a: 'assistant', g: 'changes', p: 'new-private-tab', r: 'history', o: 'workspaces', k: 'palette', y: 'type-in-all', arrowup: 'previous-command', arrowdown: 'next-command' }
+    const map: Record<string, string> = { t: 'new-tab', w: 'close-tab', d: 'split-right', e: 'split-down', c: 'copy', v: 'paste', f: 'find', b: 'toggle-panel', a: 'assistant', g: 'changes', p: 'new-private-tab', r: 'history', o: 'workspaces', k: 'palette', l: 'browse', y: 'type-in-all', arrowup: 'previous-command', arrowdown: 'next-command' }
     if (map[key]) return map[key]
   }
   if (event.ctrlKey && key === 'tab') return event.shiftKey ? 'previous-tab' : 'next-tab'
@@ -83,7 +86,7 @@ function appShortcut(event: KeyboardEvent, ctrlR: boolean): string | null {
   return null
 }
 
-export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrlR, onFocus, onShortcut, onMarkClick, onClose, onMenu, registerHandle, cwd, local, sshHost, remoteShell, onRemotePrompt, onOpenFile, production, onDestructive, typingInAll, onTyped }: Props) {
+export function TerminalPane({ sessionId, title, dark, appearance, focused, covered, ctrlR, onFocus, onShortcut, onMarkClick, onClose, onMenu, registerHandle, cwd, local, sshHost, remoteShell, onRemotePrompt, onOpenFile, onOpenLink, production, onDestructive, typingInAll, onTyped }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const termRef = useRef<Terminal | null>(null)
   const searchRef = useRef<SearchAddon | null>(null)
@@ -91,7 +94,7 @@ export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrl
   const ctrlRRef = useRef(ctrlR)
   const shortcutRef = useRef(onShortcut)
   const markRef = useRef(onMarkClick)
-  const latest = useRef({ cwd, local, sshHost, remoteShell, onRemotePrompt, onOpenFile, production, onDestructive, typingInAll, onTyped })
+  const latest = useRef({ cwd, local, sshHost, remoteShell, onRemotePrompt, onOpenFile, onOpenLink, production, onDestructive, typingInAll, onTyped })
   const remoteFolder = useRef<string | null>(null) // as the other machine last reported it over this ssh
   const askedFor = useRef<string | null>(null) // the connection whose prompt was seen
   const lookForPrompt = useRef<() => void>(() => {})
@@ -110,7 +113,7 @@ export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrl
     ctrlRRef.current = ctrlR
     shortcutRef.current = onShortcut
     markRef.current = onMarkClick
-    latest.current = { cwd, local, sshHost, remoteShell, onRemotePrompt, onOpenFile, production, onDestructive, typingInAll, onTyped }
+    latest.current = { cwd, local, sshHost, remoteShell, onRemotePrompt, onOpenFile, onOpenLink, production, onDestructive, typingInAll, onTyped }
   })
 
   useEffect(() => {
@@ -132,7 +135,9 @@ export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrl
     const search = new SearchAddon()
     term.loadAddon(fit)
     term.loadAddon(search)
-    term.loadAddon(new WebLinksAddon((_event, uri) => bridge.app.openExternal(uri)))
+    let overLink: string | null = null
+    let menuLink: string | null = null
+    term.loadAddon(new WebLinksAddon((event, uri) => { if (event.button === 0) latest.current.onOpenLink(uri) }, { hover: (_event, uri) => { overLink = uri }, leave: () => { overLink = null } }))
     const serialize = new SerializeAddon()
     term.loadAddon(serialize)
     // images printed by programs: sixel and iTerm's protocol (RFC 0003)
@@ -158,7 +163,8 @@ export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrl
     const onContextMenu = (event: MouseEvent) => {
       if (mouseForProgram(event)) return
       event.preventDefault()
-      bridge.app.popupMenu('terminal', event.clientX, event.clientY, { selection: term.hasSelection() }).catch(() => {})
+      menuLink = overLink
+      bridge.app.popupMenu('terminal', event.clientX, event.clientY, { selection: term.hasSelection(), link: Boolean(menuLink) }).catch(() => {})
     }
     // Linux: selecting copies to the primary selection and a middle click pastes it, as in other Linux terminals
     const linux = bridge.platform === 'linux'
@@ -441,6 +447,7 @@ export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrl
         receiving = false
       },
       promptColumn,
+      link: () => menuLink,
       jump: (step) => blocks.jump(step),
       copyOutput: () => {
         const block = blocks.current()
@@ -505,7 +512,7 @@ export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrl
   }
 
   return (
-    <div className={['pane', focused && 'focused', production && 'production'].filter(Boolean).join(' ')} onMouseDown={onFocus}>
+    <div inert={covered} className={['pane', focused && 'focused', production && 'production', covered && 'covered'].filter(Boolean).join(' ')} onMouseDown={onFocus}>
       <div className="pane-title" onContextMenu={(e) => { e.preventDefault(); onFocus(); onMenu(e.clientX, e.clientY) }}>
         {production && <span className="production-label">Production</span>}
         <span className="pane-name">{production ? `${title} · ${production}` : title}</span>

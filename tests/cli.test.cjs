@@ -114,6 +114,27 @@ test('status and devices before signing in; a wrong command explains', async () 
   assert.match(usage.stderr, /needs the id of a device/)
 })
 
+test('browse opens a page in the window, only from this machine, and only web addresses (RFC 0016)', async () => {
+  const none = await run(['browse', 'localhost:3000'])
+  assert.equal(none.code, 1)
+  assert.match(none.stderr, /No Eloterm window is open/)
+  const got = []
+  const window = { id: 'w', kind: 'local', window: true, attached: new Set(), send: (m) => got.push(m) }
+  host.clients.add(window)
+  try {
+    const shown = await run(['browse', 'localhost:3000/app'])
+    assert.equal(shown.code, 0, shown.stderr)
+    assert.match(shown.stdout, /Opened http:\/\/localhost:3000\/app in Eloterm/)
+    assert.deepEqual(got.filter((m) => m.t === 'browse'), [{ t: 'browse', id: null, url: 'http://localhost:3000/app' }])
+    assert.match((await run(['browse', 'file:///etc/passwd'])).stderr, /only web addresses/)
+    assert.equal((await run(['browse'])).code, 2)
+    await assert.rejects(async () => host.handle({ id: 'r', kind: 'remote', attached: new Set() }, { t: 'browse', url: 'https://example.com' }), /Only the window on this machine/)
+    assert.equal(got.filter((m) => m.t === 'browse').length, 1)
+  } finally {
+    host.clients.delete(window)
+  }
+})
+
 test('share turns on live sessions, shows a pairing address and QR code, then attaches', { timeout: 40000 }, async () => {
   // a device signed in before, with the token in a file (eloterm login --store-token-in-file)
   const accountId = server.store.signInIdentity({ provider: 'dev', subject: 'lin', name: 'Lin' })

@@ -3,7 +3,7 @@
 - **Status**: Accepted; built with real shells (25 December 2026)
 - **Module**: Terminal workspace (tabs, panes, process panel, status bar, shortcuts)
 - **Needs**: RFC 0002 (the Eloterm host and its pseudo-terminals)
-- **Updated**: 2 January 2027 (command palette, files opened from output, ports, images, production guard, typing in all panes, pictures shown in the window, files
+- **Updated**: 2 January 2027 (web pages over a pane, RFC 0016; command palette, files opened from output, ports, images, production guard, typing in all panes, pictures shown in the window, files
   and pictures in SSH terminals)
 
 ## 1. Summary
@@ -28,8 +28,8 @@ come back after the window closes and reopens.
 **Processes panel**: every process under the focused pane's shell (name, running or idle, CPU, memory, the foreground
 process marked), the session's CPU, memory and up time, refreshed every 2 seconds, and **Recent commands** in that pane
 with copy and put-on-the-line buttons. Between them, **Ports in all terminals** lists the TCP ports that programs in
-Eloterm's terminals listen on, with the program and its tab: one button opens the port in the browser, the other stops
-the program after a confirmation. Programs started elsewhere are not listed.
+Eloterm's terminals listen on, with the program and its tab: one button opens the port over the focused pane (RFC 0016), one
+in the browser, and one stops the program after a confirmation. Programs started elsewhere are not listed.
 
 **Keyboard shortcuts** (also in the menus):
 
@@ -39,6 +39,7 @@ the program after a confirmation. Programs started elsewhere are not listed.
 | Ctrl+Shift+T / Ctrl+Shift+P | New terminal / new private terminal |
 | Ctrl+Shift+D / Ctrl+Shift+E | Split right / split down |
 | Ctrl+Shift+W | Close terminal |
+| Ctrl+Shift+L | Open a web page over the pane (RFC 0016) |
 | Ctrl+Shift+PageUp / Ctrl+Shift+PageDown | Move the tab left / right |
 | Ctrl+Shift+O | Workspaces (save the open tabs, open a saved set) |
 | Ctrl+Tab / Ctrl+Shift+Tab | Next / previous tab |

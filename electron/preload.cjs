@@ -47,6 +47,17 @@ contextBridge.exposeInMainWorld('eloterm', {
   files: { find: invoke('files:find'), open: invoke('files:open'), picture: invoke('files:picture'), remotePicture: invoke('files:remote-picture'), openRemote: invoke('files:remote-open'), editors: invoke('files:editors') },
   ports: { list: invoke('ports:list'), stop: invoke('ports:stop') },
   guard: { check: invoke('guard:check') },
+  browser: {
+    open: invoke('browser:open'),
+    link: invoke('browser:link'),
+    close: invoke('browser:close'),
+    place: invoke('browser:place'),
+    still: invoke('browser:still'),
+    act: invoke('browser:act'),
+    find: invoke('browser:find'),
+    clear: invoke('browser:clear'),
+    onEvent: listen('browser:event'),
+  },
   secrets: { set: invoke('secrets:set'), has: invoke('secrets:has') },
   clipboard: { readText: invoke('clipboard:read-text'), write: invoke('clipboard:write') },
   app: {

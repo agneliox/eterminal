@@ -160,6 +160,9 @@ npm run vscode:package
     `{version}`, and run it.
 24. **Recordings** ([RFC 0015](../rfcs/0015-session-recordings.md)): Terminal → **Start or Stop Recording**, run a few
     commands, stop, then File → **Recordings…** → **Open** and click a command in the list.
+25. **Web pages** ([RFC 0016](../rfcs/0016-web-pages.md)): with the server of step 21 running, press Ctrl+Shift+L and type
+    `localhost:8000`. Ctrl+Shift+K opens the palette over the page; Ctrl+W brings the terminal back. In an installed copy,
+    `eloterm browse example.com` does the same.
 
 ## 4. Checks
 
@@ -190,8 +193,8 @@ right edge, scroll away with their lines and do not show over a full-screen prog
 checks notices for finished commands against a stand-in notification service on a private D-Bus (Linux, with
 `dbus-run-session` and Python's `gi`); `tests/worktrees.test.cjs` runs two agents in their own copies of a repository;
 `tests/terminal-tools.test.cjs` uses the palette, output actions, files, images, ports, the production guard, runbooks and
-recordings. On Linux these window tests draw off screen, so you can keep working. `KEEP_SHOTS=1` keeps the last one's
-screenshots and prints where they are, and `WINDOW_THEME=light` runs it in the light theme;
+recordings; `tests/browser.test.cjs` opens web pages over a pane. On Linux these window tests draw off screen, so you can keep working. `KEEP_SHOTS=1` keeps the last two's
+screenshots and prints where they are, and `WINDOW_THEME=light` runs them in the light theme;
 `tests/zsh.test.cjs` and `tests/fish.test.cjs` check the Zsh and Fish integrations and are skipped when the shell is
 not installed (`ELOTERM_TEST_FISH` names an unpacked Fish; it may also need `LD_LIBRARY_PATH` for its libraries). Without installing Zsh, an
 unpacked Debian package works (`apt-get download zsh`, then `dpkg -x zsh_*.deb <folder>`):

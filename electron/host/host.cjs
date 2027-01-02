@@ -14,6 +14,7 @@ const { runningSsh } = require('../lib/remote-files.cjs')
 const { HistoryStore } = require('../lib/history.cjs')
 const { maskSecrets } = require('../lib/secrets.cjs')
 const { stripAnsi } = require('../lib/osc.cjs')
+const { toAddress } = require('../lib/browse.cjs')
 const { AgentAccess } = require('./agents.cjs')
 const { Recorder } = require('./recorder.cjs')
 
@@ -311,6 +312,16 @@ class Host {
         requireLocal()
         client.window = true
         return true
+      case 'browse': {
+        // `eloterm browse` shows a web page in the window (RFC 0016); never from another device
+        requireLocal()
+        const url = toAddress(message.url, { search: false })
+        const windows = [...this.clients].filter((c) => c.window)
+        if (!windows.length) throw new Error('No Eloterm window is open. Open it and try again.')
+        const id = this.sessions.has(message.id) ? message.id : null
+        for (const window of windows) window.send({ t: 'browse', id, url })
+        return { url }
+      }
       case 'presence':
         requireLocal()
         this.remote?.notices.presence({ idleMs: Number(message.idleMs) || 0, locked: message.locked === true })

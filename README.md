@@ -34,6 +34,7 @@ for unsigned builds: [docs/install.md](docs/install.md).
 | Command history | Shell integration, record, search, rerun; secret filtering | `electron/shell-integration/`, `electron/lib/history.cjs` | [0006](docs/rfcs/0006-command-history.md) |
 | Runbooks | Named lists of commands with blanks, run step by step | `electron/features/runbooks.cjs`, `src/components/RunbooksPanel.tsx` | [0014](docs/rfcs/0014-runbooks.md) |
 | Session recordings | Record a terminal, play it back by command, export a masked copy | `electron/host/recorder.cjs`, `src/components/RecordingsDialog.tsx` | [0015](docs/rfcs/0015-session-recordings.md) |
+| Web pages | A browser over a terminal pane, kept apart from the app | `electron/features/browser.cjs`, `src/components/BrowserPane.tsx` | [0016](docs/rfcs/0016-web-pages.md) |
 | Version control | Git status and Changes panel; GitHub and GitLab pull requests | `electron/features/git.cjs`, `src/components/ChangesPanel.tsx` | [0007](docs/rfcs/0007-version-control.md) |
 | AI | Providers and local models, assistant, agents, MCP client and server, skills | `electron/ai/`, `electron/features/ai.cjs`, `electron/mcp-server.cjs`, `src/components/AssistantPanel.tsx` | [0008](docs/rfcs/0008-ai-assistant-agents-and-mcp.md) |
 | VS Code extensions | Themes, terminal and AI extensions from Open VSX, run in their own process | `electron/extensions/`, `src/components/ExtensionsPanel.tsx` | [0011](docs/rfcs/0011-vs-code-extensions.md) |
@@ -93,7 +94,7 @@ CLAUDE.md              # working rules for Claude and developers
 
 ## Current status (2 January 2027)
 
-RFCs 0001 to 0015 are built and tested: the real terminal, workspace, themes, command history, version control, AI,
+RFCs 0001 to 0016 are built and tested (of 0016, web pages in a pane, the first part): the real terminal, workspace, themes, command history, version control, AI,
 accounts, end-to-end encrypted sync and live sessions with a web client, VS Code extensions inside Eloterm, the Eloterm
 extension for VS Code (on Open VSX; the Visual Studio Marketplace is next), the `eloterm` command line, runbooks and
 session recordings. Details: [`docs/status.md`](docs/status.md); next:

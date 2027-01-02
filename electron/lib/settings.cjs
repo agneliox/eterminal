@@ -52,6 +52,7 @@ const DEFAULTS = {
   // a system notification when a command that ran at least this long ends out of sight (RFC 0003); kept per device
   notifications: { commands: true, minSeconds: 30 },
   editor: 'auto', // what opens a file named in the output: 'auto', an id from editors.cjs, or 'terminal' (RFC 0003); per device
+  browser: { links: 'system' }, // where a clicked link opens: 'system' browser or 'eloterm', in the pane (RFC 0016); per device
   guard: { hosts: [] }, // hosts marked as production, besides the profiles marked so (RFC 0003); they sync
   workspace: null,
   updates: { auto: null }, // null until the person answers; checking contacts GitHub, so it is asked (RFC 0010)

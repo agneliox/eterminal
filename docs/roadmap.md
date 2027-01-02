@@ -75,3 +75,8 @@ Each phase ships complete pieces. Struck-through items are built; the rest is op
    All ten ship in 0.1.14 (2 January 2027). Next: trying them on macOS and Windows.
 9. **Files where they are**: ~~pictures in output shown in the window; files and pictures in SSH terminals
    ([RFC 0003](rfcs/0003-terminal-workspace.md))~~ built 2 January 2027; the same in the web client.
+10. **A browser in the terminal (chosen 2 January 2027, [RFC 0016](rfcs/0016-web-pages.md))**:
+    1. ~~Pages over a pane: address bar, links, ports, find, errors, `eloterm browse`~~ built 2 January 2027.
+    2. Following links from the keyboard, and a reader view.
+    3. Downloads that ask first, bookmarks and visited pages.
+    4. Pages of a server through an SSH terminal's connection.

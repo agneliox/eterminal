@@ -28,6 +28,8 @@ import { onHostEvent, eloterm, copyText, errorText } from './bus'
 import { TerminalPane } from './components/TerminalPane'
 import type { MarkedOutput, PaneHandle } from './components/TerminalPane'
 import type { FileTarget } from './filelinks-provider'
+import { BrowserPane } from './components/BrowserPane'
+import type { PageHandle } from './components/BrowserPane'
 import { CommandPalette } from './components/CommandPalette'
 import { GuardDialog } from './components/GuardDialog'
 import { RunbooksPanel } from './components/RunbooksPanel'
@@ -48,7 +50,7 @@ import { ExtensionPrompt } from './components/ExtensionPrompt'
 import { Screensaver } from './components/Screensaver'
 import { MAX_PANES, branchAt, fromPanes, fromSaved, leaves, measure, moveToEdge, normalize, remove, replace, resize, split, toSaved } from './layout'
 import type { Layout, Sash, Side } from './layout'
-import type { CommandEntry, ExtensionPrompt as ExtensionQuestion, ExtensionStatusItem, ExtensionsStatus, GitStatus, Profile, ScreensaverKind, TerminalAppearance, SessionInfo, SavedWorkspace, Settings, SessionStats, Tab, UpdateState, Workspace } from './types'
+import type { CommandEntry, ExtensionPrompt as ExtensionQuestion, ExtensionStatusItem, ExtensionsStatus, GitStatus, Profile, ScreensaverKind, TerminalAppearance, SessionInfo, SavedWorkspace, Settings, SessionStats, Tab, UpdateState, WebPage, Workspace } from './types'
 
 type Panel = 'processes' | 'changes' | 'assistant' | 'account' | 'extensions' | 'runbooks' | null
 
@@ -129,6 +131,7 @@ export default function App() {
   const creating = useRef(new Set<string>())
   const tabsRef = useRef(tabs)
   const sessionsRef = useRef(sessions)
+  const paneRef = useRef<string | null>(null)
   useEffect(() => {
     tabsRef.current = tabs
     sessionsRef.current = sessions
@@ -151,6 +154,8 @@ export default function App() {
   const paneId = focusedPane && tab?.panes.includes(focusedPane) ? focusedPane : tab?.panes[0] ?? null
   const session = paneId ? sessions[paneId] ?? null : null
   const cwd = paneId ? cwds[paneId] ?? session?.cwd ?? null : null
+
+  useEffect(() => { paneRef.current = paneId }, [paneId])
 
   // ---- sessions and tabs ----
   const createSession = useCallback(async (options: { name: string; private?: boolean; cwd?: string | null; profile?: Profile | null }) => {
@@ -473,6 +478,48 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey, true)
   }, [bridge, extensions?.keybindings])
 
+  const showSession = useCallback((id: string) => {
+    const owner = tabsRef.current.find((t) => t.panes.includes(id))
+    if (!owner) return
+    setActiveTab(owner.id)
+    setFocusedPane(id)
+  }, [])
+
+  // ---- web pages over terminals (RFC 0016) ----
+  const [pages, setPages] = useState<Record<string, WebPage>>({})
+  const [found, setFound] = useState<Record<string, { count: number; at: number }>>({})
+  const [movingPanes, setMovingPanes] = useState(false) // a divider is being dragged
+  const pageHandles = useRef(new Map<string, PageHandle>())
+  const registerPage = useCallback((id: string, handle: PageHandle | null) => {
+    if (handle) pageHandles.current.set(id, handle)
+    else pageHandles.current.delete(id)
+  }, [])
+  const openPage = useCallback((id: string | null, address = '') => {
+    if (!bridge || !id) return
+    bridge.browser.open(id, address).catch((e) => setNotice(errorText(e)))
+  }, [bridge])
+  const closePage = useCallback((id: string) => { void bridge?.browser.close(id) }, [bridge])
+  useEffect(() => bridge?.browser.onEvent((event) => {
+    if (event.type === 'state') {
+      const { pane, page } = event
+      setPages((all) => {
+        if (page) return { ...all, [pane]: page }
+        const { [pane]: _closed, ...rest } = all
+        return rest
+      })
+    } else if (event.type === 'found') setFound((all) => ({ ...all, [event.pane]: { count: event.count, at: event.at } }))
+    else if (event.type === 'focus') setFocusedPane(event.pane)
+    else if (event.type === 'notice') setNotice(event.text)
+    else if (event.type === 'activity') window.dispatchEvent(new Event('mousemove')) // for the screensaver's clock
+    else if (event.action === 'close') void bridge.browser.close(event.pane)
+    else pageHandles.current.get(event.pane)?.[event.action]()
+  }), [bridge])
+  // a page goes with its terminal
+  useEffect(() => {
+    const open = new Set(tabs.flatMap((t) => t.panes))
+    if (ready) for (const id of Object.keys(pages)) if (!open.has(id)) closePage(id)
+  }, [ready, tabs, pages, closePage])
+
   // ---- host events ----
   useEffect(() => {
     if (!bridge) return
@@ -516,6 +563,10 @@ export default function App() {
           setActiveTab(owner.id)
           setFocusedPane(event.id)
         }
+      } else if (event.t === 'browse') {
+        // `eloterm browse` (RFC 0016): in the pane it was typed in, or the focused one
+        if (event.id) showSession(event.id)
+        openPage(event.id ?? paneRef.current, event.url)
       } else if (event.t === 'agents') {
         setAgentsWaiting(event.status.pending)
       } else if (event.t === 'host-disconnected') {
@@ -526,7 +577,7 @@ export default function App() {
         bridge.app.info().then((info) => setAppInfo({ version: info.version, packaged: info.packaged, hostVersion: info.hostVersion })).catch(() => {})
       }
     })
-  }, [bridge, removeSession, restoreSessions, settings?.ai.aiToolsNotify])
+  }, [bridge, removeSession, restoreSessions, settings?.ai.aiToolsNotify, showSession, openPage])
 
   // Recognise AI command-line tools in the focused session (RFC 0008).
   useEffect(() => {
@@ -562,6 +613,10 @@ export default function App() {
   // ---- actions ----
   const putOnLine = useCallback((text: string) => {
     if (!paneId) return
+    if (pageHandles.current.has(paneId)) {
+      setNotice('A web page covers this terminal. Close the page, then put the command on its line.')
+      return
+    }
     handles.current.get(paneId)?.writeInput(text)
   }, [paneId])
 
@@ -587,13 +642,6 @@ export default function App() {
   const askAssistant = useCallback((mode: string, text?: string) => {
     setPanel('assistant')
     setAssistantSeed({ mode, text, key: Date.now() })
-  }, [])
-
-  const showSession = useCallback((id: string) => {
-    const owner = tabsRef.current.find((t) => t.panes.includes(id))
-    if (!owner) return
-    setActiveTab(owner.id)
-    setFocusedPane(id)
   }, [])
 
   // The production host a terminal is on, or null (RFC 0003).
@@ -695,7 +743,20 @@ export default function App() {
 
   const runShortcut = useCallback((action: string) => {
     const handle = paneId ? handles.current.get(paneId) : undefined
+    const page = paneId ? pageHandles.current.get(paneId) : undefined
+    if (page && paneId) {
+      // the page is what the person sees, so these are for it
+      if (action === 'copy' || action === 'paste' || action === 'select-all') return void bridge?.browser.act(paneId, action)
+      if (action === 'find') return page.find()
+      if (action === 'browse') return page.address()
+      if (['copy-html', 'copy-output', 'clear', 'previous-command', 'next-command', 'fold-output', 'integrate-host'].includes(action)) return setNotice('A web page covers this terminal. Close the page first.')
+    }
+    const link = action.startsWith('link-') ? handle?.link() : null
     switch (action) {
+      case 'browse': openPage(paneId); break
+      case 'link-here': if (link) openPage(paneId, link); break
+      case 'link-browser': if (link) bridge?.app.openExternal(link).catch((e) => setNotice(errorText(e))); break
+      case 'link-copy': if (link) void copyText(link); break
       case 'new-tab': addTab(); break
       case 'new-private-tab': addTab(true); break
       case 'close-tab': if (tab) closeTab(tab.id); break
@@ -777,7 +838,7 @@ export default function App() {
       }
       default: break
     }
-  }, [paneId, tab, tabs, activeTab, addTab, closeTab, closePane, splitPane, movePane, moveToNewTab, moveTab, bridge, dark, settings, checkForUpdates, askAssistant, session, typingIn, toggleRecording, markProduction, sshTo, joinRemote])
+  }, [paneId, tab, tabs, activeTab, addTab, closeTab, closePane, splitPane, movePane, moveToNewTab, moveTab, bridge, dark, settings, checkForUpdates, askAssistant, session, typingIn, toggleRecording, markProduction, sshTo, joinRemote, openPage])
 
   useEffect(() => bridge?.app.onMenu(runShortcut), [bridge, runShortcut])
 
@@ -812,7 +873,7 @@ export default function App() {
       event.preventDefault()
       event.stopPropagation()
       setScreensaver(null)
-      if (paneId) setTimeout(() => handles.current.get(paneId)?.focus(), 0)
+      if (paneId) setTimeout(() => (pageHandles.current.get(paneId) ?? handles.current.get(paneId))?.focus(), 0)
     }
     const events = ['keydown', 'mousedown', 'mousemove', 'wheel', 'touchstart'] as const
     // a short pause first, so the click on Preview or the menu does not end it at once
@@ -868,10 +929,12 @@ export default function App() {
       setShares(tabId, sash.path, next)
     }
     const stop = () => {
+      setMovingPanes(false)
       window.removeEventListener('mousemove', move)
       window.removeEventListener('mouseup', stop)
       document.body.classList.remove('resizing', 'resizing-row', 'resizing-column')
     }
+    setMovingPanes(true) // a page would take the mouse from the divider
     document.body.classList.add('resizing', `resizing-${sash.dir}`)
     window.addEventListener('mousemove', move)
     window.addEventListener('mouseup', stop)
@@ -896,7 +959,7 @@ export default function App() {
   }, [setShares])
 
   const focusPane = useCallback(() => {
-    if (paneId) setTimeout(() => handles.current.get(paneId)?.focus(), 0)
+    if (paneId) setTimeout(() => (pageHandles.current.get(paneId) ?? handles.current.get(paneId))?.focus(), 0)
   }, [paneId])
   const closePalette = useCallback(() => {
     setShowPalette(false)
@@ -931,6 +994,8 @@ export default function App() {
   }
 
   const consentNeeded = settings?.shellIntegration === null
+  // pages are drawn above the window, so whatever covers the panes has to say so here (RFC 0016)
+  const pagesCovered = Boolean(movingPanes || newMenu || showHistory || showPalette || picture || showRecordings || asks.length || showWorkspaces || questions.length || showSettings || screensaver || markMenu)
 
   return (
     <main className={['app', dark && 'dark', look && `look-${look.id}`, look?.crt && 'crt'].filter(Boolean).join(' ')} style={terminalBackground}>
@@ -1180,7 +1245,8 @@ export default function App() {
                           title={[sessions[id]?.shell ?? 'shell', t.panes.length > 1 ? baseName(cwds[id] ?? sessions[id]?.cwd, home) : ''].filter(Boolean).join(' · ')}
                           dark={dark}
                           appearance={appearance}
-                          focused={t.id === activeTab && id === paneId}
+                          focused={t.id === activeTab && id === paneId && !pages[id]}
+                          covered={Boolean(pages[id])}
                           ctrlR={settings?.history.ctrlR ?? true}
                           onFocus={() => setFocusedPane(id)}
                           onShortcut={runShortcut}
@@ -1191,14 +1257,29 @@ export default function App() {
                           remoteShell={sessions[id]?.remoteShell ?? null}
                           onRemotePrompt={() => onRemotePrompt(id)}
                           onOpenFile={(target) => openFile({ ...target, sessionId: id })}
+                          onOpenLink={(url) => { bridge.browser.link(id, url).catch((e) => setNotice(errorText(e))) }}
                           production={productionHost(id)}
                           onDestructive={(command, reason) => askDestructive(productionHost(id) ?? 'this host', command, reason)}
                           typingInAll={t.panes.length > 1 && typingIn.includes(t.id)}
-                          onTyped={(data) => { for (const other of t.panes) if (other !== id) handles.current.get(other)?.receive(data) }}
+                          onTyped={(data) => { for (const other of t.panes) if (other !== id && !pages[other]) handles.current.get(other)?.receive(data) }}
                           onClose={t.panes.length > 1 ? () => closePane(id) : undefined}
                           onMenu={(x, y) => bridge.app.popupMenu('pane', x, y)}
                           registerHandle={registerHandle}
                         />
+                        {pages[id] && (
+                          <BrowserPane
+                            pane={id}
+                            page={pages[id]}
+                            found={found[id] ?? null}
+                            focused={t.id === activeTab && id === paneId}
+                            visible={t.id === activeTab}
+                            covered={pagesCovered}
+                            onFocus={() => setFocusedPane(id)}
+                            onClose={() => closePage(id)}
+                            onMenu={(x, y) => bridge.app.popupMenu('pane', x, y)}
+                            registerPage={registerPage}
+                          />
+                        )}
                       </div>
                     )
                   })}
@@ -1228,7 +1309,7 @@ export default function App() {
             })}
           </section>
 
-          {panel === 'processes' && <ProcessPanel sessionId={paneId} commands={paneId ? commands[paneId] ?? [] : []} onRun={putOnLine} nameOf={(id) => tabs.find((t) => t.panes.includes(id))?.title ?? 'terminal'} onShow={showSession} />}
+          {panel === 'processes' && <ProcessPanel sessionId={paneId} commands={paneId ? commands[paneId] ?? [] : []} onRun={putOnLine} nameOf={(id) => tabs.find((t) => t.panes.includes(id))?.title ?? 'terminal'} onShow={showSession} onOpenPage={(url) => openPage(paneId, url)} />}
           {/* stays mounted so a run goes on while another panel is open */}
           <div className="panel-slot" hidden={panel !== 'runbooks'}>
             <RunbooksPanel sessionId={paneId} terminal={tab?.title ?? 'this terminal'} request={runbookRequest} allow={allowStep} />
@@ -1277,7 +1358,7 @@ export default function App() {
           sessionId={paneId}
           cwd={cwd}
           home={home}
-          onClose={() => { setShowHistory(false); if (paneId) handles.current.get(paneId)?.focus() }}
+          onClose={() => { setShowHistory(false); focusPane() }}
           onPick={(command) => { setShowHistory(false); putOnLine(command) }}
         />
       )}

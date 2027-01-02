@@ -115,6 +115,7 @@ class Session extends EventEmitter {
     for (const [name, value] of Object.entries(options.env && typeof options.env === 'object' ? options.env : {}).slice(0, 100)) {
       if (/^[A-Za-z_][A-Za-z0-9_]{0,127}$/.test(name) && !/^(ELOTERM_|ZDOTDIR$|HISTFILE$)/.test(name) && typeof value === 'string' && value.length < 32768) launch.env[name] = value
     }
+    launch.env.ELOTERM_SESSION_ID = this.id // lets `eloterm browse` open its page in this pane (RFC 0016)
     const run = this.sandboxed ? sandboxLaunch(this.shell, launch.args, launch.env, this.cwd) : { file: this.shell, args: launch.args, env: launch.env }
     this.pty = pty.spawn(run.file, run.args, {
       name: 'xterm-256color',

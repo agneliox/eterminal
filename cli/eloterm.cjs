@@ -34,6 +34,7 @@ const USAGE = `Eloterm ${VERSION}: the Eloterm host in any terminal.
   eloterm approve|deny|revoke <id>
   eloterm pair                    a QR code that adds a phone
   eloterm status                  account, sharing and the host
+  eloterm browse <address>        open a web page in the Eloterm window, in this pane
   eloterm host stop [--yes]       end the host and every session in it
 
 While attached, after Enter: ~. detaches, ~d shows waiting devices, ~? lists the escapes.
@@ -189,6 +190,21 @@ class Cli {
   }
 
   // ---- commands ----
+
+  // Shows a web page in the window (RFC 0016). In one of Eloterm's own terminals it opens in that pane.
+  async browse(address) {
+    if (!address) throw new UsageError('eloterm browse needs an address, for example: eloterm browse localhost:3000')
+    try {
+      await this.connect({ spawn: false })
+    } catch {
+      throw new Error('No Eloterm window is open. Open it and try again.')
+    }
+    const { url } = await this.request({ t: 'browse', url: address, id: process.env.ELOTERM_SESSION_ID }).catch((error) => {
+      throw /Unknown request/.test(error.message) ? new Error('The background process is from an older version. Restart it from the Eloterm window.') : error
+    })
+    this.say(`Opened ${url} in Eloterm.`)
+    return 0
+  }
 
   async ls() {
     await this.connect()
@@ -591,6 +607,8 @@ class Cli {
         return this.pair()
       case 'status':
         return this.status()
+      case 'browse':
+        return this.browse(rest[0])
       case 'host':
         return this.hostCommand(rest[0], flags)
       default:

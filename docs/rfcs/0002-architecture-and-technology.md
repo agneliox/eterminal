@@ -2,7 +2,7 @@
 
 - **Status**: Accepted; real terminal built (25 December 2026)
 - **Module**: Cross-cutting: stack, desktop shell, terminal backend
-- **Updated**: 27 December 2026 (the Linux packages install the app icon at every theme size; the window carries it too)
+- **Updated**: 2 January 2027 (web pages in a pane, RFC 0016; before: the Linux packages install the app icon at every theme size; the window carries it too)
 
 ## 1. Summary
 
@@ -44,7 +44,8 @@ Eloterm host (Electron binary run as Node) ── node-pty ──► shell (bash
   - The page runs sandboxed (`sandbox: true`) and reaches the system only through what the preload exposes with
     `contextBridge`: a fixed list of named calls. The main process checks every call (for example, only an allowed list
     of host requests, and only named secrets).
-  - Links open in the system browser; the window never navigates away from the app.
+  - The window never navigates away from the app. Links open in the system browser, or, when the person chooses it, in a
+    page of its own over a pane, which has no bridge and no access to the app (RFC 0016).
 - **Window**: 1180 × 760 by default, 720 × 480 minimum, hidden-inset title bar, background `#171b1d` (the dark canvas,
   so no white flash on start).
 - **Packaging**: `electron-builder`, app ID `io.github.agneliox.eloterm`, output in `release/`. Linux: AppImage and deb
@@ -148,6 +149,7 @@ Eloterm host (Electron binary run as Node) ── node-pty ──► shell (bash
 | Interface libraries are build-only (26 December 2026) | React, lucide-react, xterm.js and the QR code library are bundled into `dist/` by Vite, so they are `devDependencies` and the packages do not carry a second, unused copy. Only what the main process and the host `require` stays in `dependencies`. The app's archive went from 76 to 38 MB; the AppImage from 133 to 128 MB and the .deb from 105 to 102 MB (most of the rest is Electron's Chromium). |
 | Linux packages are built in Ubuntu 22.04 (26 December 2026) | node-pty's native module loads only where the C library (glibc) is at least as new as the one it was built against. The 0.1.0 Linux packages were built on GitHub's Ubuntu 26.04 (glibc 2.42), and the host could not start on Debian 13 (glibc 2.41): the window opened with no shell. The release workflow now builds Linux inside an `ubuntu:22.04` container (glibc 2.35, so Debian 12+, Ubuntu 22.04+ and their peers) and fails if any native module in the package needs a newer glibc. |
 | The host is not restarted by an update (26 December 2026) | Restarting it would end the person's sessions; instead the window notices a different host version and offers the restart. |
+| Web pages in a pane (2 January 2027) | Each is a separate sandboxed view without the preload bridge, so the rules for the window stay as they are (RFC 0016). |
 
 *Proposed (25 December 2026):*
 

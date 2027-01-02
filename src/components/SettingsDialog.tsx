@@ -389,6 +389,28 @@ function Profiles({ settings }: { settings: Settings }) {
   )
 }
 
+// Web pages in a pane (RFC 0016): where clicked links open, and removing what sites kept.
+function WebPages({ settings }: { settings: Settings }) {
+  const bridge = eloterm()!
+  const [done, setDone] = useState<string | null>(null)
+  return (
+    <>
+      <h3 className="setting-heading">Web pages</h3>
+      <label className="setting-row">
+        <span>A clicked link opens in<small>Right-click a link to choose each time.</small></span>
+        <select value={settings.browser.links} onChange={(e) => bridge.settings.update({ browser: { links: e.target.value } })}>
+          <option value="system">Your browser</option>
+          <option value="eloterm">Eloterm, over its terminal</option>
+        </select>
+      </label>
+      <div className="setting-row">
+        <span>Cookies and site data<small role="status">{done ?? 'Kept on this computer by pages opened in Eloterm. Clearing signs you out of those sites.'}</small></span>
+        <button className="text-button" onClick={() => bridge.browser.clear().then(() => setDone('Cleared.'), () => setDone('Could not clear it. Close the open pages and try again.'))}>Clear cookies and site data</button>
+      </div>
+    </>
+  )
+}
+
 // Updates (RFC 0002): the automatic check is off until the person agrees; "Check now" always works.
 function Updates({ settings }: { settings: Settings }) {
   const bridge = eloterm()!
@@ -527,6 +549,7 @@ export function SettingsDialog({ settings, initialSection = 'general', onClose, 
                   </select>
                 </label>
                 <EditorSetting settings={settings} />
+                <WebPages settings={settings} />
                 <h3 className="setting-heading">Notifications</h3>
                 <Toggle
                   label="Notify me when a long command ends"

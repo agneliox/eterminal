@@ -19,7 +19,7 @@
     "rebuild-native": "electron-rebuild -f -w node-pty",
     "postinstall": "electron-rebuild -f -w node-pty",
     "test": "npm run test:unit && npm run test:host && npm run test:layout",
-    "test:layout": "node --test --test-concurrency=1 tests/layout.test.cjs tests/reconnect.test.cjs tests/marks.test.cjs tests/command-notices.test.cjs tests/worktrees.test.cjs tests/terminal-tools.test.cjs",
+    "test:layout": "node --test --test-concurrency=1 tests/layout.test.cjs tests/reconnect.test.cjs tests/marks.test.cjs tests/command-notices.test.cjs tests/worktrees.test.cjs tests/terminal-tools.test.cjs tests/browser.test.cjs",
     "test:e2e": "node tests/web.e2e.cjs",
     "test:unit": "node --test tests/unit.test.cjs tests/*.unit.test.cjs",
     "test:host": "ELECTRON_RUN_AS_NODE=1 electron tests/host.test.cjs && ELECTRON_RUN_AS_NODE=1 electron tests/remote.test.cjs && ELECTRON_RUN_AS_NODE=1 electron tests/viewer.test.cjs && ELECTRON_RUN_AS_NODE=1 electron tests/agents.test.cjs && ELECTRON_RUN_AS_NODE=1 electron tests/zsh.test.cjs && ELECTRON_RUN_AS_NODE=1 electron tests/fish.test.cjs && ELECTRON_RUN_AS_NODE=1 electron tests/remote-shell.test.cjs && ELECTRON_RUN_AS_NODE=1 electron tests/sandbox.test.cjs && ELECTRON_RUN_AS_NODE=1 electron tests/cli.test.cjs",
