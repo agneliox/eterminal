@@ -162,7 +162,8 @@ npm run vscode:package
     commands, stop, then File → **Recordings…** → **Open** and click a command in the list.
 25. **Web pages** ([RFC 0016](../rfcs/0016-web-pages.md)): with the server of step 21 running, press Ctrl+Shift+L and type
     `localhost:8000`. Ctrl+Shift+K opens the palette over the page; Ctrl+W brings the terminal back. In an installed copy,
-    `eloterm browse example.com` does the same.
+    `eloterm browse example.com` does the same. Open an article, press Ctrl+J and type the letters on a link; press F9 to
+    read the article alone and F9 again for the full page.
 
 ## 4. Checks
 
@@ -193,7 +194,7 @@ right edge, scroll away with their lines and do not show over a full-screen prog
 checks notices for finished commands against a stand-in notification service on a private D-Bus (Linux, with
 `dbus-run-session` and Python's `gi`); `tests/worktrees.test.cjs` runs two agents in their own copies of a repository;
 `tests/terminal-tools.test.cjs` uses the palette, output actions, files, images, ports, the production guard, runbooks and
-recordings; `tests/browser.test.cjs` opens web pages over a pane. On Linux these window tests draw off screen, so you can keep working. `KEEP_SHOTS=1` keeps the last two's
+recordings; `tests/browser.test.cjs` opens web pages over a pane (`WINDOW_ONLY='part of a name'` runs some of its checks). On Linux these window tests draw off screen, so you can keep working. `KEEP_SHOTS=1` keeps the last two's
 screenshots and prints where they are, and `WINDOW_THEME=light` runs them in the light theme;
 `tests/zsh.test.cjs` and `tests/fish.test.cjs` check the Zsh and Fish integrations and are skipped when the shell is
 not installed (`ELOTERM_TEST_FISH` names an unpacked Fish; it may also need `LD_LIBRARY_PATH` for its libraries). Without installing Zsh, an

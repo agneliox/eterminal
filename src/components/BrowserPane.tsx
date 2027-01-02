@@ -1,7 +1,7 @@
 // A web page over a terminal pane (RFC 0016). The page itself is drawn by the main process on top of the window, at the
 // place measured here; this draws the bar, the find row, errors, and a still picture while something covers the page.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, ChevronDown, ChevronUp, Columns2, ExternalLink, RotateCw, Search, Square, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, BookOpen, ChevronDown, ChevronUp, Columns2, ExternalLink, RotateCw, Search, Square, X } from 'lucide-react'
 import { eloterm, errorText } from '../bus'
 import type { PageRect, WebPage } from '../types'
 
@@ -113,7 +113,7 @@ export function BrowserPane({ pane, page, found, focused, visible, covered, onFo
     browser.act(pane, 'find-end').catch(() => {})
     toPage()
   }
-  const act = (action: 'back' | 'forward' | 'reload' | 'stop' | 'external') => browser.act(pane, action).catch(() => {})
+  const act = (action: 'back' | 'forward' | 'reload' | 'stop' | 'external' | 'labels' | 'reader') => browser.act(pane, action).catch(() => {})
 
   return (
     <section
@@ -127,9 +127,11 @@ export function BrowserPane({ pane, page, found, focused, visible, covered, onFo
         const run = main && key === 'l' ? typeAddress
           : main && key === 'f' ? find
             : main && key === 'w' ? onClose
-              : (main && key === 'r') || key === 'f5' ? () => act('reload')
-                : e.altKey && key === 'arrowleft' ? () => act('back')
-                  : e.altKey && key === 'arrowright' ? () => act('forward') : null
+              : main && key === 'j' ? () => act('labels')
+                : key === 'f9' ? () => act('reader')
+                  : (main && key === 'r') || key === 'f5' ? () => act('reload')
+                    : e.altKey && key === 'arrowleft' ? () => act('back')
+                      : e.altKey && key === 'arrowright' ? () => act('forward') : null
         if (!run) return
         e.preventDefault()
         run()
@@ -163,9 +165,12 @@ export function BrowserPane({ pane, page, found, focused, visible, covered, onFo
             toPage()
           }}
         />
-        {page.loading && <span className="browser-note" role="status">Loading</span>}
+        {page.labels
+          ? <span className="browser-note" role="status">Type a label, or Escape</span>
+          : page.loading && <span className="browser-note" role="status">Loading</span>}
         {page.private && <span className="browser-note wide-only" title="Nothing from this page is kept">Private</span>}
         {notEncrypted(page.url) && <span className="browser-note warning wide-only" title="Others on the network could read or change this page">Not encrypted</span>}
+        <button type="button" className={page.reader ? 'pane-action wide-only on' : 'pane-action wide-only'} disabled={empty || Boolean(page.error)} onClick={() => act('reader')} aria-label="Reader view" aria-pressed={page.reader} title={page.reader ? 'Back to the full page (F9)' : 'Reader view: the article alone (F9)'}><BookOpen size={13} /></button>
         <button type="button" className="pane-action wide-only" disabled={empty || Boolean(page.error)} onClick={find} aria-label="Find in page" title="Find in page (Ctrl+F)"><Search size={13} /></button>
         <button type="button" className="pane-action wide-only" disabled={empty} onClick={() => act('external')} aria-label="Open in system browser" title="Open in system browser"><ExternalLink size={13} /></button>
         <button type="button" className="pane-action wide-only" onClick={(e) => { onFocus(); const r = e.currentTarget.getBoundingClientRect(); onMenu(r.left, r.bottom + 2) }} aria-label="Split and move" title="Split and move (right-click the bar too)"><Columns2 size={14} /></button>
@@ -206,6 +211,7 @@ export function BrowserPane({ pane, page, found, focused, visible, covered, onFo
         ) : empty ? (
           <div className="browser-message">
             <p>Type an address, such as <code>localhost:3000</code> or <code>example.com</code>. Other words are searched with DuckDuckGo.</p>
+            <p>In a page, <kbd>Ctrl+J</kbd> puts letters on every link: type them to follow one. <kbd>F9</kbd> shows an article alone, in your terminal's font.</p>
             <p>The terminal keeps running under the page. Close the page to get back to it.</p>
           </div>
         ) : still && <img src={still} alt="" width="100%" height="100%" />}

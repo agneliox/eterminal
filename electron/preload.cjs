@@ -55,6 +55,7 @@ contextBridge.exposeInMainWorld('eloterm', {
     still: invoke('browser:still'),
     act: invoke('browser:act'),
     find: invoke('browser:find'),
+    look: invoke('browser:look'),
     clear: invoke('browser:clear'),
     onEvent: listen('browser:event'),
   },

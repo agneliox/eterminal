@@ -28,7 +28,7 @@ built) · **Future** (waits for something outside our control).
 | [0013](0013-command-line.md) | Eloterm Command Line (`eloterm share`, `attach`, `ls`, `login`, approval in text: Eloterm's sessions in any terminal) | RFC 0002, 0005, 0006, 0009, 0010 | Accepted; built 26 Dec 2026 (Linux and macOS, with the desktop app) |
 | [0014](0014-runbooks.md) | Runbooks (named lists of commands, run step by step) | RFC 0003, 0006, 0009, 0010 | Accepted; built 2 Jan 2027 |
 | [0015](0015-session-recordings.md) | Session Recordings (record, play back by command, masked export) | RFC 0002, 0006, 0010 | Accepted; built 2 Jan 2027 |
-| [0016](0016-web-pages.md) | Web Pages in a Terminal Pane (a browser over the terminal, drawn by Electron's Chromium) | RFC 0002, 0003, 0010, 0013 | Accepted; first part built 2 Jan 2027 (pages, find, `eloterm browse`); keyboard links, reader view, downloads and pages through SSH next |
+| [0016](0016-web-pages.md) | Web Pages in a Terminal Pane (a browser over the terminal, drawn by Electron's Chromium) | RFC 0002, 0003, 0010, 0013 | Accepted; built 2 Jan 2027: pages, find, `eloterm browse`, keyboard links and the reader view; downloads, bookmarks and pages through SSH next |
 
 ## Eloterm service
 

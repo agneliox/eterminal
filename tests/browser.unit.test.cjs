@@ -1,7 +1,7 @@
 // Rules for web pages in a pane (RFC 0016): addresses, keys and errors.
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { toAddress, isWebUrl, pageShortcut, failure, plainUserAgent } = require('../electron/lib/browse.cjs')
+const { toAddress, isWebUrl, pageShortcut, labelCodes, labelKey, safeLook, failure, plainUserAgent } = require('../electron/lib/browse.cjs')
 
 test('what is typed becomes an address', () => {
   for (const [typed, url] of [
@@ -52,6 +52,54 @@ test('keys in a page: Eloterm\'s, the page tools, and the rest for the page', ()
   assert.equal(press('ArrowLeft', { alt: true }, true), null, 'moves by a word on a Mac')
   for (const [key, mods] of [['c', { control: true }], ['a', {}], ['Escape', {}], ['Enter', {}], ['f', { alt: true }]]) assert.equal(press(key, mods), null, key)
   assert.equal(pageShortcut({ type: 'keyUp', key: 'F5' }), null)
+})
+
+test('labels are short, all different, and none starts another', () => {
+  assert.deepEqual(labelCodes(0), [])
+  for (const [count, longest] of [[1, 1], [14, 1], [15, 2], [196, 2], [600, 3]]) {
+    const codes = labelCodes(count)
+    assert.equal(new Set(codes).size, count)
+    assert.equal(Math.max(...codes.map((c) => c.length)), longest, `${count} labels`)
+    assert.ok(!codes.some((a) => codes.some((b) => a !== b && b.startsWith(a))), `${count}: the last letter is enough`)
+  }
+})
+
+test('keys while labels show', () => {
+  assert.deepEqual(pageShortcut({ type: 'keyDown', key: 'j', control: true }, false), { page: 'labels' })
+  assert.deepEqual(pageShortcut({ type: 'keyDown', key: 'F9' }), { page: 'reader' })
+  assert.deepEqual(labelKey({ key: 'S', code: 'KeyS' }), { letter: 's' })
+  assert.deepEqual(labelKey({ key: 'ы', code: 'KeyS' }), { letter: 's' }, 'a Russian keyboard')
+  assert.equal(labelKey({ key: 'q', code: 'KeyQ' }), 'wait', 'not a letter of any label')
+  assert.equal(labelKey({ key: 'Shift' }), 'wait')
+  assert.equal(labelKey({ key: 'Backspace' }), 'undo')
+  assert.equal(labelKey({ key: 'Escape' }), 'cancel')
+  assert.equal(labelKey({ key: 't', control: true }), 'leave')
+  assert.equal(labelKey({ key: 'F5' }), 'leave')
+})
+
+test('only plain colours, sizes and font names reach a page', () => {
+  const look = safeLook({ background: '#000000', text: 'red; } body { display: none', font: '"A B", monospace', size: 15, leading: 99, dark: true })
+  assert.equal(look.background, '#000000')
+  assert.equal(look.text, safeLook().text)
+  assert.equal(look.font, '"A B", monospace')
+  assert.equal(look.size, 15)
+  assert.equal(look.leading, safeLook().leading)
+  for (const font of ['x; } * {', 'url(http://a)', '"open', 7]) assert.equal(safeLook({ font }).font, 'monospace', String(font))
+  assert.equal(safeLook(null).dark, false)
+})
+
+test('the reader and the labels read well in every scheme', async () => {
+  const { pageLook, contrast, SCHEMES, LOOKS } = require('../src/theme.ts')
+  const type = { fontFamily: 'Fira Code', fontSize: 14, lineHeight: 1.2 }
+  for (const [scheme, dark] of [...SCHEMES.flatMap((s) => [[s.id, true], [s.id, false]]), ...LOOKS.map((l) => [`look:${l.id}`, l.dark])]) {
+    const look = pageLook({ ...type, scheme }, dark)
+    const own = contrast(look.text, look.background)
+    assert.ok(contrast(look.quiet, look.background) >= Math.min(own, 4.5), `${scheme}: quiet text`)
+    assert.ok(contrast(look.link, look.background) >= Math.min(own, 4.5), `${scheme}: links`)
+    assert.ok(contrast(look.labelText, look.label) >= 4.5, `${scheme}: labels`)
+    assert.equal(look.dark, dark, scheme)
+    assert.deepEqual(safeLook(look), look, `${scheme}: nothing of it is refused`)
+  }
 })
 
 test('a failed page says why', () => {

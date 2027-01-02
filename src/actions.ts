@@ -3,6 +3,8 @@ export const ACTIONS: { id: string; label: string; keys?: string }[] = [
   { id: 'new-tab', label: 'New terminal', keys: 'Ctrl+Shift+T' },
   { id: 'new-private-tab', label: 'New private terminal', keys: 'Ctrl+Shift+P' },
   { id: 'browse', label: 'Open a web page in this pane', keys: 'Ctrl+Shift+L' },
+  { id: 'page-labels', label: 'Label the links of the web page', keys: 'Ctrl+J' },
+  { id: 'page-reader', label: 'Reader view of the web page', keys: 'F9' },
   { id: 'rename-tab', label: 'Rename terminal' },
   { id: 'close-tab', label: 'Close terminal', keys: 'Ctrl+Shift+W' },
   { id: 'split-right', label: 'Split right', keys: 'Ctrl+Shift+D' },

@@ -77,6 +77,6 @@ Each phase ships complete pieces. Struck-through items are built; the rest is op
    ([RFC 0003](rfcs/0003-terminal-workspace.md))~~ built 2 January 2027; the same in the web client.
 10. **A browser in the terminal (chosen 2 January 2027, [RFC 0016](rfcs/0016-web-pages.md))**:
     1. ~~Pages over a pane: address bar, links, ports, find, errors, `eloterm browse`~~ built 2 January 2027.
-    2. Following links from the keyboard, and a reader view.
+    2. ~~Following links from the keyboard, and a reader view~~ built 2 January 2027.
     3. Downloads that ask first, bookmarks and visited pages.
     4. Pages of a server through an SSH terminal's connection.

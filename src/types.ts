@@ -153,7 +153,9 @@ export type Profile =
 export type Runbook = { id: string; name: string; steps: string[]; updatedAt: number }
 
 // A web page open over a terminal (RFC 0016); an empty address is a page still to be chosen.
-export type WebPage = { url: string; title: string; loading: boolean; error: string | null; canBack: boolean; canForward: boolean; private: boolean }
+export type WebPage = { url: string; title: string; loading: boolean; error: string | null; canBack: boolean; canForward: boolean; private: boolean; reader: boolean; labels: boolean }
+// Colours (#rrggbb) and font for the reader view and the link labels.
+export type PageLook = { background: string; text: string; quiet: string; link: string; rule: string; label: string; labelText: string; font: string; size: number; leading: number; dark: boolean }
 export type PageRect = { x: number; y: number; width: number; height: number }
 export type BrowserEvent =
   | { type: 'state'; pane: string; page: WebPage | null }
@@ -369,8 +371,9 @@ export type ElotermBridge = {
     close: (pane: string) => Promise<void>
     place: (pane: string, rect: PageRect | null) => Promise<void>
     still: (pane: string) => Promise<string | null> // takes the page off the screen and gives a picture of it
-    act: (pane: string, action: 'back' | 'forward' | 'reload' | 'stop' | 'focus' | 'copy' | 'paste' | 'select-all' | 'external' | 'find-end') => Promise<void>
+    act: (pane: string, action: 'back' | 'forward' | 'reload' | 'stop' | 'focus' | 'copy' | 'paste' | 'select-all' | 'external' | 'find-end' | 'labels' | 'reader') => Promise<void>
     find: (pane: string, text: string, options?: { forward?: boolean; next?: boolean }) => Promise<void>
+    look: (look: PageLook) => Promise<void>
     clear: () => Promise<boolean>
     onEvent: (cb: (e: BrowserEvent) => void) => Unsubscribe
   }

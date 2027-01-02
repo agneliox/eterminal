@@ -3,7 +3,7 @@
 // instead. Every scheme has a dark and a light variant, so the theme still switches the interface and the terminal
 // together.
 import type { ITheme } from '@xterm/xterm'
-import type { LookId } from './types'
+import type { LookId, PageLook, TerminalAppearance } from './types'
 
 export const darkTerminal: ITheme = {
   background: '#111516',
@@ -159,6 +159,42 @@ export function terminalTheme(scheme: string | null | undefined, dark: boolean):
   }
   const found = SCHEMES.find((s) => s.id === scheme) ?? SCHEMES[0]
   return dark ? found.dark : found.light
+}
+
+// ---- the reader view and link labels of web pages (RFC 0016): the terminal's font and colours, made to read well ----
+const hex6 = (colour: string | undefined) => {
+  const short = /^#([0-9a-f])([0-9a-f])([0-9a-f])[0-9a-f]?$/i.exec(colour ?? '')
+  return short ? `#${short.slice(1).map((c) => c + c).join('')}` : /^#[0-9a-f]{6}/i.exec(colour ?? '')?.[0]
+}
+const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+const light = (hex: string) => {
+  const [r, g, b] = channels(hex).map((n) => (n / 255 <= 0.04045 ? n / 255 / 12.92 : ((n / 255 + 0.055) / 1.055) ** 2.4))
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+export const contrast = (a: string, b: string) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05)
+const mix = (a: string, b: string, part: number) => `#${channels(a).map((n, i) => Math.round(n * part + channels(b)[i] * (1 - part)).toString(16).padStart(2, '0')).join('')}`
+
+export function pageLook(appearance: Pick<TerminalAppearance, 'fontFamily' | 'fontSize' | 'lineHeight'> & { scheme: string }, dark: boolean): PageLook {
+  const theme = terminalTheme(appearance.scheme, dark)
+  const usual = dark ? darkTerminal : lightTerminal
+  const colour = (name: 'background' | 'foreground' | 'cursor' | 'blue' | 'brightBlue' | 'cyan') => hex6(theme[name]) ?? hex6(usual[name])!
+  const background = colour('background')
+  const text = colour('foreground')
+  const label = colour('cursor')
+  const reads = (candidates: string[], on: string) => candidates.find((c) => contrast(c, on) >= 4.5)
+  return {
+    background,
+    text,
+    quiet: reads([mix(text, background, 0.7)], background) ?? text,
+    link: reads([colour('blue'), colour('brightBlue'), colour('cyan')], background) ?? text,
+    rule: mix(text, background, 0.25),
+    label,
+    labelText: reads([background, text, '#000000'], label) ?? '#ffffff',
+    font: fontStack(appearance.fontFamily),
+    size: appearance.fontSize,
+    leading: Math.max(1.6, appearance.lineHeight), // lines of prose need more room than lines of output
+    dark: light(background) < 0.18,
+  }
 }
 
 // The colour names an extension theme sets on the window, as CSS custom properties.

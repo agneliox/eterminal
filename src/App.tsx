@@ -23,7 +23,7 @@ import {
   X,
 } from 'lucide-react'
 import './App.css'
-import { interfaceColours, lookFor, setExtensionSchemes, terminalTheme } from './theme'
+import { interfaceColours, lookFor, pageLook, setExtensionSchemes, terminalTheme } from './theme'
 import { onHostEvent, eloterm, copyText, errorText } from './bus'
 import { TerminalPane } from './components/TerminalPane'
 import type { MarkedOutput, PaneHandle } from './components/TerminalPane'
@@ -514,6 +514,8 @@ export default function App() {
     else if (event.action === 'close') void bridge.browser.close(event.pane)
     else pageHandles.current.get(event.pane)?.[event.action]()
   }), [bridge])
+  // the reader view and the link labels wear the terminal's font and colours
+  useEffect(() => { bridge?.browser.look(pageLook(appearance, dark)).catch(() => {}) }, [bridge, appearance, dark])
   // a page goes with its terminal
   useEffect(() => {
     const open = new Set(tabs.flatMap((t) => t.panes))
@@ -749,11 +751,14 @@ export default function App() {
       if (action === 'copy' || action === 'paste' || action === 'select-all') return void bridge?.browser.act(paneId, action)
       if (action === 'find') return page.find()
       if (action === 'browse') return page.address()
+      if (action === 'page-labels' || action === 'page-reader') return void bridge?.browser.act(paneId, action === 'page-labels' ? 'labels' : 'reader')
       if (['copy-html', 'copy-output', 'clear', 'previous-command', 'next-command', 'fold-output', 'integrate-host'].includes(action)) return setNotice('A web page covers this terminal. Close the page first.')
     }
     const link = action.startsWith('link-') ? handle?.link() : null
     switch (action) {
       case 'browse': openPage(paneId); break
+      case 'page-labels':
+      case 'page-reader': setNotice('There is no web page in this pane. Open one first.'); break
       case 'link-here': if (link) openPage(paneId, link); break
       case 'link-browser': if (link) bridge?.app.openExternal(link).catch((e) => setNotice(errorText(e))); break
       case 'link-copy': if (link) void copyText(link); break

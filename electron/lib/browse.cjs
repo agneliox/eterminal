@@ -56,16 +56,55 @@ function pageShortcut({ type, key, control, shift, alt, meta }, mac = process.pl
   const main = mac ? meta && !control : control && !meta
   if (main && !shift && !alt) {
     if (name === ',') return { window: 'settings' }
-    const action = { l: 'address', f: 'find', r: 'reload', w: 'close' }[name]
+    const action = { l: 'address', f: 'find', r: 'reload', w: 'close', j: 'labels' }[name]
     if (action) return { page: action }
   }
   if (!control && !meta && !shift) {
     if (name === 'f5') return { page: 'reload' }
     if (name === 'f6') return { page: 'address' }
+    if (name === 'f9' && !alt) return { page: 'reader' }
     if (alt && !mac && name === 'arrowleft') return { page: 'back' }
     if (alt && !mac && name === 'arrowright') return { page: 'forward' }
   }
   return null
+}
+
+// ---- link labels: letters near the middle of the keyboard first ----
+const LETTERS = 'sadfjklewcmpgh'
+
+// As many labels as asked for, as short as they can be, none the start of another, so the last letter is enough to go.
+function labelCodes(count) {
+  if (count < 1) return []
+  const codes = ['']
+  let used = 0
+  while (codes.length - used < count || codes.length === 1) {
+    const end = codes[used++]
+    for (const letter of LETTERS) codes.push(letter + end)
+  }
+  return codes.slice(used, used + count).map((code) => [...code].reverse().join('')).sort()
+}
+
+// What a key pressed while labels show means: { letter }, 'undo', 'cancel', 'wait' (a modifier on its own, or a key that
+// is no label), or 'leave', for a shortcut, which ends the labels and is then treated as always.
+function labelKey({ key, code, control, alt, meta }) {
+  if (['Control', 'Shift', 'Alt', 'Meta', 'AltGraph', 'CapsLock'].includes(key)) return 'wait'
+  if (key === 'Escape') return 'cancel'
+  if (control || alt || meta || /^F\d+$/.test(key)) return 'leave'
+  if (key === 'Backspace') return 'undo'
+  // on a keyboard without Latin letters, the key in the same place counts
+  const letter = /^[a-z]$/i.test(key) ? key.toLowerCase() : /^Key([A-Z])$/.exec(code ?? '')?.[1].toLowerCase()
+  return letter && LETTERS.includes(letter) ? { letter } : 'wait'
+}
+
+// The colours and font the window gives for the reader and the labels. They end up in style rules inside a page, so
+// only plain colours, sizes and font names pass.
+const LOOK = { background: '#ffffff', text: '#20242a', quiet: '#626a73', link: '#2f6aa8', rule: '#dde2e4', label: '#167d69', labelText: '#ffffff', font: 'monospace', size: 14, leading: 1.6, dark: false }
+function safeLook(given = {}) {
+  const look = { ...LOOK, dark: given?.dark === true }
+  for (const name of ['background', 'text', 'quiet', 'link', 'rule', 'label', 'labelText']) if (/^#[0-9a-f]{6}$/i.test(given?.[name])) look[name] = given[name]
+  if (typeof given?.font === 'string' && given.font.length < 500 && /^[\p{L}\p{N} ",._-]+$/u.test(given.font) && given.font.split('"').length % 2) look.font = given.font
+  for (const [name, least, most] of [['size', 8, 40], ['leading', 1, 3]]) if (given?.[name] >= least && given[name] <= most) look[name] = Number(given[name])
+  return look
 }
 
 // Chromium's error in plain words.
@@ -89,4 +128,4 @@ function failure(code, description, url) {
 // Chrome's own name and version, without the app's and Electron's.
 const plainUserAgent = (agent) => agent.replace(/ (?!Mozilla|AppleWebKit|Chrome|Safari)[\w.-]+\/[\w.-]+(?= |$)/g, '')
 
-module.exports = { toAddress, isWebUrl, pageShortcut, failure, plainUserAgent }
+module.exports = { toAddress, isWebUrl, pageShortcut, labelCodes, labelKey, safeLook, failure, plainUserAgent }
