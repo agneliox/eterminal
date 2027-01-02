@@ -20,6 +20,24 @@ async function find(cwd, names) {
   }))
 }
 
+// what the window can draw; the page can read a file only when its name says it is one of these
+const PICTURES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', bmp: 'image/bmp', ico: 'image/x-icon', svg: 'image/svg+xml' }
+const PICTURE_LIMIT = 64 * 1024 * 1024
+
+async function picture(name) {
+  const kind = path.extname(String(name)).slice(1).toLowerCase()
+  const type = Object.hasOwn(PICTURES, kind) ? PICTURES[kind] : null
+  if (!type || !path.isAbsolute(String(name))) throw new Error('Eloterm cannot show this kind of file.')
+  const [file] = await find(null, [name])
+  if (!file) throw new Error('That file is not there any more.')
+  if ((await fs.stat(file)).size > PICTURE_LIMIT) throw new Error('This picture is larger than 64 MB. Open it in another program.')
+  try {
+    return { bytes: new Uint8Array(await fs.readFile(file)), type }
+  } catch {
+    throw new Error('This picture could not be read. You may not have permission to open it.')
+  }
+}
+
 function start(file, args) {
   return new Promise((resolve, reject) => {
     const env = { ...process.env }
@@ -34,6 +52,7 @@ function start(file, args) {
 
 function register({ ipcMain, settings }) {
   ipcMain.handle('files:find', (_event, cwd, names) => find(cwd, names))
+  ipcMain.handle('files:picture', (_event, file) => picture(file))
   ipcMain.handle('files:editors', () => editors.available().map(({ id, name }) => ({ id, name })))
   ipcMain.handle('files:open', async (_event, target) => {
     const [file] = await find(null, [target?.path])
@@ -47,4 +66,4 @@ function register({ ipcMain, settings }) {
   })
 }
 
-module.exports = { register, find }
+module.exports = { register, find, picture }

@@ -334,6 +334,7 @@ export type ElotermBridge = {
     export: (id: string) => Promise<{ file: string; masked: number } | null>
   }
   files: {
+    picture: (path: string) => Promise<{ bytes: Uint8Array<ArrayBuffer>; type: string }>
     find: (cwd: string | null, names: string[]) => Promise<(string | null)[]>
     open: (target: { path: string; line: number | null; column: number | null }) => Promise<{ opened?: string; terminal?: { title: string; shell: string; args: string[]; cwd: string } }>
     editors: () => Promise<{ id: string; name: string }[]>

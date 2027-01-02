@@ -93,6 +93,30 @@ test('only real files are found, from the folder the command ran in', async () =
   assert.deepEqual(await files.find(dir, ['src/a b.ts', 'src', 'missing.ts', 4, 'x\0y']), [path.join(dir, 'src', 'a b.ts'), null, null, null, null])
 })
 
+test('names with spaces are found, in quotes or alone on a line', () => {
+  const all = (text) => pathsIn(text).map((f) => [f.path, text.slice(f.start, f.end)])
+  const names = all("'my photo.png'  plain.jpg  'other one.gif'").map(([p, shown]) => { assert.equal(p, shown); return p })
+  for (const name of ['my photo.png', 'other one.gif', 'plain.jpg']) assert.ok(names.includes(name), name)
+  assert.ok(all('"it\'s here.gif"').some(([p]) => p === "it's here.gif"))
+  assert.ok(all('./Screenshot From 2027-01-02.png').some(([p]) => p === './Screenshot From 2027-01-02.png'))
+  assert.ok(!all('this is a sentence').length)
+  assert.deepEqual(pathsIn('  File "my app/main.py", line 12').map((f) => [f.path, f.line]), [['my app/main.py', 12]], 'found once, with its line')
+})
+
+test('only pictures are read for the window, and never a huge one', async () => {
+  const at = (name) => path.join(root, name)
+  fs.writeFileSync(at('a b.PNG'), 'x')
+  fs.writeFileSync(at('notes.txt'), 'private')
+  fs.closeSync(fs.openSync(at('big.jpg'), 'w'))
+  fs.truncateSync(at('big.jpg'), 65 * 1024 * 1024)
+  const got = await files.picture(at('a b.PNG'))
+  assert.deepEqual([got.type, [...got.bytes]], ['image/png', [120]])
+  await assert.rejects(files.picture(at('notes.txt')), /cannot show/)
+  await assert.rejects(files.picture('a b.PNG'), /cannot show/)
+  await assert.rejects(files.picture(at('gone.png')), /not there any more/)
+  await assert.rejects(files.picture(at('big.jpg')), /larger than 64 MB/)
+})
+
 test('each editor gets the line its own way', () => {
   const bin = path.join(root, 'bin')
   fs.mkdirSync(bin, { recursive: true })

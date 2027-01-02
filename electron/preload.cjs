@@ -44,7 +44,7 @@ contextBridge.exposeInMainWorld('eloterm', {
     onChange: listen('runbooks:changed'),
   },
   recordings: { list: invoke('recordings:list'), read: invoke('recordings:read'), delete: invoke('recordings:delete'), export: invoke('recordings:export') },
-  files: { find: invoke('files:find'), open: invoke('files:open'), editors: invoke('files:editors') },
+  files: { find: invoke('files:find'), open: invoke('files:open'), picture: invoke('files:picture'), editors: invoke('files:editors') },
   ports: { list: invoke('ports:list'), stop: invoke('ports:stop') },
   guard: { check: invoke('guard:check') },
   secrets: { set: invoke('secrets:set'), has: invoke('secrets:has') },

@@ -1202,6 +1202,17 @@ select:disabled { cursor: not-allowed; opacity: 0.6; }
 .guard-dialog .setting-code { max-height: 200px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
+/* ---- Pictures opened from the output (RFC 0003) ---- */
+.picture-dialog { width: fit-content; min-width: min(420px, calc(100vw - 32px)); max-width: calc(100vw - 32px); max-height: 86vh; }
+.picture-dialog .dialog-heading { gap: 12px; }
+.picture-dialog .dialog-heading h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.picture-view { min-height: 0; display: grid; place-items: center; overflow: hidden; background: var(--terminal); border: 1px solid var(--line); border-radius: 6px; }
+.picture-view img { display: block; max-width: 100%; max-height: calc(86vh - 130px); object-fit: contain; }
+.picture-view.actual { place-items: start; overflow: auto; }
+.picture-view.actual img { max-width: none; max-height: none; }
+.picture-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.picture-footer .dialog-hint { flex: 1; }
+
 /* ---- Command palette (RFC 0003) ---- */
 .palette { width: min(640px, calc(100vw - 32px)); }
 .palette-list { max-height: 52vh; min-height: 120px; overflow-y: auto; }

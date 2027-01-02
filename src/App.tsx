@@ -30,6 +30,8 @@ import type { FileTarget, MarkedOutput, PaneHandle } from './components/Terminal
 import { CommandPalette } from './components/CommandPalette'
 import { GuardDialog } from './components/GuardDialog'
 import { RunbooksPanel } from './components/RunbooksPanel'
+import { isPicture } from './filelinks'
+import { PictureDialog } from './components/PictureDialog'
 import { RecordingsDialog } from './components/RecordingsDialog'
 import { hostOf, isMarked, sshDestination } from './production'
 import { ProcessPanel } from './components/ProcessPanel'
@@ -641,7 +643,8 @@ export default function App() {
     })
   }, [bridge, session])
 
-  const openFile = useCallback((target: FileTarget) => {
+  const [picture, setPicture] = useState<FileTarget | null>(null)
+  const openInEditor = useCallback((target: FileTarget) => {
     bridge?.files.open(target).then(async ({ terminal }) => {
       if (!terminal) return
       // an editor that runs in a terminal gets a tab, which closes when the editor does
@@ -654,6 +657,11 @@ export default function App() {
       setFocusedPane(info.id)
     }).catch((e) => setNotice(errorText(e)))
   }, [bridge, createSession])
+  // a picture is shown here; with a line number after it, an SVG's text is meant (RFC 0003)
+  const openFile = useCallback((target: FileTarget) => {
+    if (isPicture(target.path) && target.line === null) setPicture(target)
+    else openInEditor(target)
+  }, [openInEditor])
 
   const runShortcut = useCallback((action: string) => {
     const handle = paneId ? handles.current.get(paneId) : undefined
@@ -1232,6 +1240,7 @@ export default function App() {
           onClose={closePalette}
         />
       )}
+      {picture && <PictureDialog key={picture.path} path={picture.path} onEditor={() => { setPicture(null); focusPane(); openInEditor(picture) }} onClose={() => { setPicture(null); focusPane() }} />}
       {showRecordings && <RecordingsDialog appearance={appearance} dark={dark} onClose={() => { setShowRecordings(false); focusPane() }} />}
       {asks[0] && (
         <GuardDialog

@@ -29,5 +29,19 @@ export function pathsIn(text: string): FoundPath[] {
     found.push({ path, line: at ? Number(at[2] ?? at[4]) : null, column: at && (at[3] ?? at[5]) ? Number(at[3] ?? at[5]) : null, start, end })
     if (found.length >= MAX) break
   }
+  // Names with spaces: ls puts them in quotes, and a list with one name per line has nothing else on the line. They come
+  // last; where one is a real file, it wins over the words inside it.
+  for (const m of [...text.matchAll(/'([^']+)'|"([^"]+)"/g)].slice(0, 9)) {
+    const path = m[1] ?? m[2]
+    if (/\s/.test(path) && /[./]/.test(path) && !found.some((f) => f.start === m.index + 1 && f.path === path)) found.push({ path, line: null, column: null, start: m.index + 1, end: m.index + 1 + path.length })
+  }
+  const whole = text.trim()
+  if (/\s/.test(whole) && whole.length <= 1024 && /\.\w{1,8}$/.test(whole)) {
+    const start = text.indexOf(whole)
+    found.push({ path: whole, line: null, column: null, start, end: start + whole.length })
+  }
   return found
 }
+
+// The pictures the window shows itself; electron/features/files.cjs has the same list.
+export const isPicture = (path: string) => /\.(png|jpe?g|gif|webp|avif|bmp|ico|svg)$/i.test(path)

@@ -3,7 +3,7 @@
 - **Status**: Accepted; built with real shells (25 December 2026)
 - **Module**: Terminal workspace (tabs, panes, process panel, status bar, shortcuts)
 - **Needs**: RFC 0002 (the Eloterm host and its pseudo-terminals)
-- **Updated**: 2 January 2027 (command palette, files opened from output, ports, images, production guard, typing in all panes)
+- **Updated**: 2 January 2027 (command palette, files opened from output, ports, images, production guard, typing in all panes, pictures shown in the window)
 
 ## 1. Summary
 
@@ -109,6 +109,12 @@ All other keys go to the shell.
   exist become links; a relative name is looked up in the folder its command ran in. The editor is set under Settings →
   General: **Automatic** (the first one found), a named editor, or the terminal's own editor in a new tab. The setting
   stays on this device. Off in SSH tabs and on other machines, whose files are not here.
+- **Pictures in output.** Ctrl+click on a picture's name (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, SVG) shows it in the
+  window, made to fit, with its dimensions and file size. **Actual size** shows it pixel for pixel and scrolls; **Open in
+  editor** does what Ctrl+click does for other files. Escape, the close button or a click outside closes it. Up to 64 MB.
+  A name with a line number (`icon.svg:12`) goes to the editor. The window can read a file only when its name has one of
+  these endings, and a script inside an SVG does not run.
+- **Names with spaces** are found in quotes, as `ls` prints them, or alone on a line.
 - **Images.** Programs that print images with sixel or iTerm's protocol (`img2sixel`, `chafa`, `timg`, `imgcat`) show
   them in the terminal. A pane keeps up to 64 MB of them.
 - **Typing in all panes** (Ctrl+Shift+Y): what is typed or pasted in one pane of the tab goes to every pane. Each pane
@@ -171,6 +177,11 @@ All other keys go to the shell.
   failing in another tab is announced, a click opens its tab, a private session stays silent). *Not yet:* commands in
   tabs of other machines (RFC 0009); tried on macOS and Windows. Notices on a phone are in RFC 0009.
 
+- *Built (2 January 2027):* pictures shown in the window and names with spaces. Checked with the same two test files as
+  the next entry (the picture, its fit in wide and narrow windows, actual size, the keyboard, a damaged file, a file that
+  is not a picture or is too large). *Not yet:* pictures on other machines and in the web client; tried on macOS and
+  Windows.
+
 - *Built (2 January 2027):* the command palette, files opened from output, ports, images, typing in all panes and the
   production guard. Checked with `tests/terminal-tools.unit.test.cjs` (ranking, file names, editors, port tables,
   which commands ask, patterns) and `tests/terminal-tools.test.cjs` (each one used in the real window, with a stand-in
@@ -195,7 +206,8 @@ All other keys go to the shell.
   `show-session` event (`src/App.tsx`).
 - Command palette: `src/components/CommandPalette.tsx`; its actions and ranking in `src/actions.ts`.
 - Files in output: `src/filelinks.ts` (finding names), `src/filelinks-provider.ts` (links), `electron/features/files.cjs`
-  and `electron/lib/editors.cjs` (which files exist, starting the editor without a shell).
+  and `electron/lib/editors.cjs` (which files exist, starting the editor without a shell,
+  reading a picture); the picture itself in `src/components/PictureDialog.tsx`.
 - Ports: `electron/lib/ports.cjs`, `electron/features/ports.cjs`, `src/components/PortsList.tsx`.
 - Production guard: rules in `electron/lib/guard.cjs`, `electron/features/guard.cjs`; hosts in `src/production.ts`;
   question in `src/components/GuardDialog.tsx`. Typing in all panes: `src/typing.ts`.
@@ -238,6 +250,7 @@ All other keys go to the shell.
 | A port the shell itself holds is not listed (2 January 2027) | A shell listens on nothing: it inherited the socket from the program that started it, and stopping it would end the terminal. |
 | The guard reminds, it does not lock (2 January 2027) | Eloterm sees only characters going to another machine, so it cannot promise to stop a command. Claiming so would be worse than asking about the common ones. |
 | The guard reads the screen's line and the keys typed (2 January 2027) | The keys miss a command recalled with the Up arrow; the screen misses text a shell hides or wraps. Either one being destructive asks. |
+| Pictures open in the window, not the editor (2 January 2027) | A terminal editor shows a picture as raw bytes, and asking for an image program first is a step nobody needs. The editor is one button away. |
 | Typing in all panes is never saved (2 January 2027) | Left on by accident, it would send a command where it was not meant. |
 
 ## 5. Open questions

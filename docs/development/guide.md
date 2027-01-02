@@ -150,6 +150,7 @@ npm run vscode:package
 19. **Palette and output**: Ctrl+Shift+K, type `fold`, Enter, after running `seq 1 200`: three lines stay. Click the line
     below them to see the rest. Ctrl+Shift+Up jumps to the previous command; right-click → **Copy Last Output** copies it.
 20. **Files**: in a project folder run `grep -n TODO -r .` or a failing build, and Ctrl+click a file name.
+    In a folder with pictures run `ls` and Ctrl+click one: it shows in the window.
 21. **Ports**: run `python3 -m http.server 8000`; it appears under **Processes** → **Ports in all terminals**.
 22. **Production guard**: `ssh` to a host, then Terminal → **Mark This Host as Production**. Type `rm something` and
     press Enter: Eloterm asks first.

@@ -158,6 +158,60 @@ tool('Ctrl+click opens a file at its line', async ({ w, opened, shown }) => {
   assert.equal(fs.readFileSync(opened, 'utf8'), `--goto\n${path.join(w.home, 'src', 'app.ts')}:2:1\n`)
 })
 
+tool('Ctrl+click shows a picture in the window', async ({ w, opened, shown, gone, focused }) => {
+  const { evaluate, waitFor, click, button, key, run, shot, size } = w
+  fs.writeFileSync(path.join(w.home, 'my red photo.png'), png)
+  fs.writeFileSync(path.join(w.home, 'broken.png'), 'not a picture')
+  fs.writeFileSync(path.join(w.home, 'wide.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="3000" height="1500"><rect width="3000" height="1500" fill="teal"/><script>parent.hacked = true</script></svg>')
+  await run('clear; ls -1')
+  await shown('wide.svg')
+  const open = async (name) => {
+    const find = `[...document.querySelectorAll('.pane.focused .xterm-rows > div')].find((r) => r.textContent.trim().replaceAll("'", '') === ${JSON.stringify(name)})`
+    const at = await waitFor(`(() => { const r = ${find}?.getBoundingClientRect(); return r && { x: r.left + 60, y: r.top + r.height / 2 } })()`, name)
+    const mouse = (type, more = {}) => w.send('Input.dispatchMouseEvent', { type, ...at, modifiers: 2, button: 'none', ...more })
+    await mouse('mouseMoved')
+    await waitFor(`document.querySelector('.pane.focused .terminal-host').title.includes('click shows') && document.querySelector('.pane.focused .terminal-host').title.includes(${JSON.stringify(name)})`, 'the hint')
+    await mouse('mousePressed', { button: 'left', clickCount: 1 })
+    await mouse('mouseReleased', { button: 'left', clickCount: 1 })
+  }
+  const footer = `document.querySelector('.picture-footer')?.textContent ?? ''`
+  await open('my red photo.png')
+  await waitFor(`(${footer}).includes('40 × 40 · ${png.length} bytes')`, 'the picture and its size')
+  await shot('picture')
+  await key('Escape')
+  await gone('.picture-dialog')
+  await focused()
+  await open('wide.svg')
+  await waitFor(`(${footer}).includes('3000 × 1500')`, 'the wide one')
+  const fits = `(() => { const d = document.querySelector('.picture-dialog').getBoundingClientRect(); const v = document.querySelector('.picture-view'); return d.left >= 0 && d.right <= innerWidth && d.bottom <= innerHeight && document.documentElement.scrollWidth <= innerWidth && { scrolls: v.scrollWidth > v.clientWidth } })()`
+  assert.deepEqual(await evaluate(fits), { scrolls: false }, 'made to fit')
+  await shot('picture-wide')
+  await click(button('Actual size'))
+  assert.deepEqual(await evaluate(fits), { scrolls: true }, 'its real size scrolls inside the dialog')
+  await click(button('Actual size'))
+  await size(400)
+  await sleep(200)
+  assert.deepEqual(await evaluate(fits), { scrolls: false }, 'a narrow window')
+  await shot('picture-narrow')
+  await size(1280)
+  assert.equal(await evaluate('window.hacked'), undefined)
+  const stops = []
+  for (let i = 0; i < 3; i++) {
+    await key('Tab')
+    stops.push(await evaluate('document.activeElement.ariaLabel || document.activeElement.textContent'))
+  }
+  assert.deepEqual(stops, ['Open in editor', 'Close', 'Actual size'], 'Tab stays in the dialog')
+  await click(button('Open in editor'))
+  await gone('.picture-dialog')
+  for (let i = 0; i < 30 && !fs.existsSync(opened); i++) await sleep(100)
+  assert.match(fs.readFileSync(opened, 'utf8'), /wide\.svg/)
+  await open('broken.png')
+  await waitFor(`document.querySelector('.picture-dialog [role=alert]')?.textContent.includes('could not be shown')`, 'a damaged file says so')
+  await shot('picture-broken')
+  await click(button('Close'))
+  await gone('.picture-dialog')
+})
+
 tool('an image is drawn in the terminal', async ({ w }) => {
   const { waitFor, run, shot } = w
   await run(`clear; printf '\\033]1337;File=inline=1;size=${png.length}:${png.toString('base64')}\\a\\n'`)

@@ -1,6 +1,7 @@
-// Makes the names of real files in a terminal open in the person's editor with Ctrl+click (RFC 0003).
+// Makes the names of real files in a terminal open with Ctrl+click (RFC 0003): pictures in the window, the rest in the
+// person's editor.
 import type { ILink, ILinkProvider, Terminal } from '@xterm/xterm'
-import { pathsIn } from './filelinks'
+import { isPicture, pathsIn } from './filelinks'
 
 type Options = {
   enabled: () => boolean
@@ -35,15 +36,17 @@ export function fileLinks(term: Terminal, { enabled, folder, find, open, hint, m
       const found = pathsIn(text).filter((f) => cells[f.start].y <= row && cells[f.end - 1].y >= row)
       if (!found.length) return callback(undefined)
       find(folder(first), found.map((f) => f.path)).then((files) => {
-        const links = found.flatMap((f, i): ILink[] => {
-          const path = files[i]
-          if (!path) return []
+        const real = found.map((f, i) => ({ ...f, file: files[i] })).filter((f) => f.file)
+        const links = real.flatMap((f): ILink[] => {
+          const path = f.file as string
+          // part of a longer name that is a file too
+          if (real.some((o) => o.start <= f.start && o.end >= f.end && o.end - o.start > f.end - f.start)) return []
           const where = f.line ? `${path}, line ${f.line}` : path
           return [{
             range: { start: cells[f.start], end: cells[f.end - 1] },
             text: text.slice(f.start, f.end),
             activate: (event) => { if (mac ? event.metaKey : event.ctrlKey) open({ path, line: f.line, column: f.column }) },
-            hover: () => hint(`${mac ? 'Cmd' : 'Ctrl'}+click opens ${where}`),
+            hover: () => hint(`${mac ? 'Cmd' : 'Ctrl'}+click ${isPicture(path) ? 'shows' : 'opens'} ${where}`),
             leave: () => hint(''),
           }]
         })
