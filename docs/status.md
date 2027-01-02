@@ -76,6 +76,7 @@ December 2026. See [development/guide.md](development/guide.md#4-checks).
   ([RFC 0003](rfcs/0003-terminal-workspace.md)).
 - The ten improvements of [roadmap item 8](roadmap.md), notices on the phone and agents answered from another device ship
   from 0.1.14 (2 January 2027).
+- Pictures in output shown in the window ship from 0.1.15 (2 January 2027).
 - A real update from one published release to the next: 0.1.0 was published on 26 December 2026 (unsigned), so the
   first update can be tried with 0.1.1. macOS updates also need the app signed.
 - The macOS and Windows builds: written and unit-tested on Linux, not yet built or run on those systems.
