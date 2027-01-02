@@ -135,6 +135,9 @@ export type Settings = {
 // A named layout that can be opened again, on this or another device (RFC 0003, RFC 0009).
 export type SavedWorkspace = { id: string; name: string; updatedAt: number; tabs: { title: string; profile?: string; panes: { cwd: string | null }[]; layout?: SavedLayout }[] }
 
+export type OpenedFile = { opened?: string; terminal?: { title: string; shell: string; args: string[]; cwd: string } }
+export type RemoteFile = { sessionId: string; names: string[]; folder: string | null }
+
 // A named way to start a terminal: a shell of its own or an SSH connection (RFC 0003).
 export type Profile =
   | { id: string; name: string; kind: 'shell'; shell: string | null; args: string[]; cwd: string | null; production?: boolean }
@@ -336,7 +339,10 @@ export type ElotermBridge = {
   files: {
     picture: (path: string) => Promise<{ bytes: Uint8Array<ArrayBuffer>; type: string }>
     find: (cwd: string | null, names: string[]) => Promise<(string | null)[]>
-    open: (target: { path: string; line: number | null; column: number | null }) => Promise<{ opened?: string; terminal?: { title: string; shell: string; args: string[]; cwd: string } }>
+    open: (target: { path: string; line: number | null; column: number | null }) => Promise<OpenedFile>
+    // a file on the machine an SSH terminal is connected to; the first of the names that exists
+    remotePicture: (target: RemoteFile) => Promise<{ bytes: Uint8Array<ArrayBuffer>; type: string }>
+    openRemote: (target: RemoteFile & { line: number | null; column: number | null }) => Promise<OpenedFile>
     editors: () => Promise<{ id: string; name: string }[]>
   }
   ports: { list: () => Promise<Port[]>; stop: (port: { port: number; pid: number; sessionId: string }) => Promise<boolean> }

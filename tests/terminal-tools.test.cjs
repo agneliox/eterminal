@@ -36,14 +36,27 @@ async function withWindow(name, body) {
   const opened = path.join(root, 'opened')
   script('code', `#!/bin/sh\nprintf '%s\\n' "$@" > '${opened}'\n`)
   // stands in for a connection to another machine: a plain shell that calls itself ssh
-  script('ssh', `#!/bin/bash\nexec -a "ssh $1" bash --noprofile --norc -i\n`)
+  // (bash's own -is reads to Eloterm as ssh's option -i with the key "s"). A connection for a file runs what it is sent.
+  const there = path.join(root, 'there')
+  fs.mkdirSync(path.join(there, 'app'), { recursive: true })
+  script('ssh', `#!/bin/bash
+export HOME='${there}'; cd
+printf '%s\\n' "$*" >> '${root}/ssh-calls'
+case "$*" in
+  *BatchMode*locked*) echo 'deploy@locked: Permission denied (publickey,password).' >&2; exit 255;;
+  *BatchMode*) echo 'Welcome to prod1'; exec sh;;
+esac
+export PS1='deploy@prod1:\\w\\$ '
+exec -a ssh bash --noprofile --norc -is "$1"
+`)
   const w = await openWindow(root, { settings: { theme: process.env.WINDOW_THEME || 'dark' }, env: { PATH: `${bin}:${process.env.PATH}` }, width: 1280, height: 800 })
   const { evaluate, waitFor, key, type, rows } = w
   const cmd = ['ctrl', 'shift']
   const gone = (selector) => waitFor(`!document.querySelector(${JSON.stringify(selector)})`, `${selector} gone`)
   const focused = () => waitFor(`Boolean(document.activeElement?.closest('.terminal-host, [role=dialog]'))`, 'the terminal or a dialog has the focus')
   const tools = {
-    w, cmd, opened, gone,
+    w, cmd, opened, gone, there,
+    calls: () => fs.readFileSync(path.join(root, 'ssh-calls'), 'utf8').trim().split('\n'),
     clip: () => evaluate('window.eloterm.clipboard.readText()'),
     sessions: () => w.host({ t: 'list' }),
     notice: (text) => waitFor(`[...document.querySelectorAll('.banner')].some((b) => b.textContent.includes(${JSON.stringify(text)}))`, `the notice "${text}"`),
@@ -212,6 +225,70 @@ tool('Ctrl+click shows a picture in the window', async ({ w, opened, shown, gone
   await gone('.picture-dialog')
 })
 
+tool('Ctrl+click in an SSH terminal fetches the file, and only then', async ({ w, opened, shown, gone, there, calls, notice, focused }) => {
+  const { evaluate, waitFor, click, button, key, rows, run, shot, size } = w
+  fs.writeFileSync(path.join(there, 'app', 'my photo.png'), png)
+  fs.writeFileSync(path.join(there, 'app', 'main.py'), 'one\ntwo\n')
+  await run('ssh deploy@prod1')
+  await shown('deploy@prod1:~$')
+  await run('cd app; clear')
+  await waitFor(`${rows}.trim() === 'deploy@prod1:~/app$'`, 'the folder in the prompt')
+  await run('ls -1; echo main.py:2 no.py')
+  await shown('main.py:2 no.py')
+  await sleep(300)
+  const over = async (line, x = 60) => {
+    const at = await waitFor(`(() => { const r = [...document.querySelectorAll('.pane.focused .xterm-rows > div')].find((r) => r.textContent.trim() === ${JSON.stringify(line)})?.getBoundingClientRect(); return r && { x: r.left + ${x}, y: r.top + r.height / 2 } })()`, line)
+    const mouse = (type, more = {}) => w.send('Input.dispatchMouseEvent', { type, ...at, modifiers: 2, button: 'none', ...more })
+    await mouse('mouseMoved')
+    return async () => {
+      await mouse('mousePressed', { button: 'left', clickCount: 1 })
+      await mouse('mouseReleased', { button: 'left', clickCount: 1 })
+    }
+  }
+  const hint = (text) => waitFor(`document.querySelector('.pane.focused .terminal-host').title === ${JSON.stringify(text)}`, text)
+  let press = await over("'my photo.png'", 90)
+  await hint('Ctrl+click shows ~/app/my photo.png from deploy@prod1')
+  assert.equal(calls().length, 1, 'looking connects to nothing')
+  await press()
+  await waitFor(`document.querySelector('.picture-footer')?.textContent.includes('40 × 40 · ${png.length} bytes · from deploy@prod1')`, 'the picture')
+  assert.equal(calls().length, 2)
+  assert.match(calls()[1], /BatchMode=yes.* -i s -- deploy@prod1 sh$/)
+  await shot('ssh-picture')
+  await size(400)
+  await sleep(200)
+  assert.ok(await evaluate(`document.documentElement.scrollWidth <= innerWidth && document.querySelector('.picture-dialog').getBoundingClientRect().right <= innerWidth`))
+  await shot('ssh-picture-narrow')
+  await size(1280)
+  await key('Escape')
+  await gone('.picture-dialog')
+  await focused()
+  press = await over('main.py:2 no.py', 20)
+  await hint('Ctrl+click opens a copy of ~/app/main.py from deploy@prod1')
+  await press()
+  await notice('Opened a read-only copy of main.py from deploy@prod1.')
+  for (let i = 0; i < 30 && !fs.existsSync(opened); i++) await sleep(100)
+  const file = /^(.*main\.py):2$/m.exec(fs.readFileSync(opened, 'utf8'))[1]
+  assert.equal(fs.readFileSync(file, 'utf8'), 'one\ntwo\n')
+  assert.equal(fs.statSync(file).mode & 0o777, 0o400)
+  await shot('ssh-copy')
+  press = await over('main.py:2 no.py', 105)
+  await hint('Ctrl+click opens a copy of ~/app/no.py from deploy@prod1')
+  await press()
+  await notice('No file with that name was found on deploy@prod1.')
+  await run('exit')
+  await run('clear')
+  await run('ssh deploy@locked')
+  await shown('deploy@prod1:~$')
+  await run('echo /etc/a.png')
+  press = await over('/etc/a.png', 30)
+  await hint('Ctrl+click shows /etc/a.png from deploy@locked')
+  await press()
+  await waitFor(`document.querySelector('.picture-dialog [role=alert]')?.textContent.includes('did not accept a second connection without a password')`, 'a password login says so')
+  await shot('ssh-locked')
+  await click(button('Close'))
+  await gone('.picture-dialog')
+})
+
 tool('an image is drawn in the terminal', async ({ w }) => {
   const { waitFor, run, shot } = w
   await run(`clear; printf '\\033]1337;File=inline=1;size=${png.length}:${png.toString('base64')}\\a\\n'`)
@@ -246,7 +323,7 @@ tool('a production host asks before a destructive command', async ({ w, notice, 
   const victim = path.join(w.home, 'keep.txt')
   fs.writeFileSync(victim, 'x')
   await run('ssh deploy@prod1')
-  await waitFor(`/prod1-[\\d.]+[$#]/.test(${rows})`, 'the other prompt')
+  await waitFor(`${rows}.includes('deploy@prod1:~$')`, 'the other prompt')
   await palette('production', 'Mark or unmark this SSH host as production')
   await notice('prod1 is marked as production.')
   await waitFor(`document.querySelector('.pane.production .production-label')?.textContent === 'Production'`, 'the red frame')

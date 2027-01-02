@@ -1,5 +1,7 @@
 // File names in terminal output (RFC 0003): finds what looks like a path, with the line and column compilers and tools
 // print after it. Whether the file exists is asked afterwards, so only real files become links.
+import { sshDestination } from './production.ts'
+
 export type FoundPath = { path: string; line: number | null; column: number | null; start: number; end: number }
 
 const MAX = 40
@@ -45,3 +47,30 @@ export function pathsIn(text: string): FoundPath[] {
 
 // The pictures the window shows itself; electron/features/files.cjs has the same list.
 export const isPicture = (path: string) => /\.(png|jpe?g|gif|webp|avif|bmp|ico|svg)$/i.test(path)
+
+// In an SSH terminal nothing is asked of the other machine until the click, so a name must look like a file by itself: it
+// has a folder or an ending. `names` are tried in order: a name with spaces first, then its last word.
+export function remotePathsIn(text: string, folder: string | null): (FoundPath & { names: string[] })[] {
+  const whole = text.trim()
+  const found = pathsIn(text).filter((f) => /\/|\.[A-Za-z][\w-]{0,9}$/.test(f.path) && !f.path.endsWith('/') && !/^[\w.-]+@[\w.-]+:/.test(f.path))
+  const quoted = found.filter((f) => /\s/.test(f.path) && f.path !== whole)
+  return found.flatMap((f) => {
+    if (f.path === whole && /\s/.test(whole)) return [] // maybe a sentence: only its last word is a link, and brings it along
+    const last = (o: FoundPath) => o !== f && f.line === null && o.end === f.end && o.start < f.start
+    if (quoted.some(last)) return []
+    const names = quoted.includes(f) ? [f.path, ...found.filter((o) => o.end === f.end && o.start > f.start).map((o) => o.path)] : [...found.filter(last).map((o) => o.path), f.path]
+    const known = names.filter((n) => folder !== null || /^(\/|~\/)/.test(n))
+    return known.length ? [{ ...f, names: known }] : []
+  })
+}
+
+// The folder a common prompt or window title shows: "ada@web1:~/app$ ls", "[ada@web1 ~]$", "ada@web1: /srv". Undefined
+// when the text is not one, and null when it is but does not say the whole folder, or connects to another machine.
+export function promptFolder(text: string): string | null | undefined {
+  const m = /^(?:\([^)]*\) ?)*\[?[\w.-]+@[\w.-]+(?::| )\s?(.*?)\]?\s?[$#%](?:\s(.*))?$/.exec(text)
+  if (!m || sshDestination(m[2])) return m ? null : undefined
+  return /^(~$|~\/|\/)/.test(m[1]) ? m[1] : null
+}
+export function titleFolder(title: string): string | null {
+  return /^[\w.-]+@[\w.-]+: ?(~$|~\/.*|\/.*)/.exec(title)?.[1] ?? null
+}

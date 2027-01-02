@@ -26,7 +26,8 @@ import './App.css'
 import { interfaceColours, lookFor, setExtensionSchemes, terminalTheme } from './theme'
 import { onHostEvent, eloterm, copyText, errorText } from './bus'
 import { TerminalPane } from './components/TerminalPane'
-import type { FileTarget, MarkedOutput, PaneHandle } from './components/TerminalPane'
+import type { MarkedOutput, PaneHandle } from './components/TerminalPane'
+import type { FileTarget } from './filelinks-provider'
 import { CommandPalette } from './components/CommandPalette'
 import { GuardDialog } from './components/GuardDialog'
 import { RunbooksPanel } from './components/RunbooksPanel'
@@ -78,6 +79,8 @@ function stripOsc(data: string) {
   // eslint-disable-next-line no-control-regex -- removes escape sequences
   return data.replace(/\x1b\][^\x07\x1b]*(\x07|\x1b\\)/g, '')
 }
+
+type PaneFile = FileTarget & { sessionId: string } // a file named in a terminal's output
 
 export default function App() {
   const bridge = eloterm()
@@ -643,9 +646,16 @@ export default function App() {
     })
   }, [bridge, session])
 
-  const [picture, setPicture] = useState<FileTarget | null>(null)
-  const openInEditor = useCallback((target: FileTarget) => {
-    bridge?.files.open(target).then(async ({ terminal }) => {
+  const [picture, setPicture] = useState<PaneFile | null>(null)
+  const openInEditor = useCallback(({ path, line, column, remote, sessionId }: PaneFile) => {
+    if (!bridge) return
+    const name = path.split('/').pop()
+    if (remote) setNotice(`Getting ${name} from ${remote.host}…`)
+    const opening = remote
+      ? bridge.files.openRemote({ sessionId, names: remote.names, folder: remote.folder, line, column })
+      : bridge.files.open({ path, line, column })
+    opening.then(async ({ terminal }) => {
+      if (remote) setNotice(`Opened a read-only copy of ${name} from ${remote.host}. It is deleted when Eloterm quits.`)
       if (!terminal) return
       // an editor that runs in a terminal gets a tab, which closes when the editor does
       const profile: Profile = { id: 'editor', name: terminal.title, kind: 'shell', shell: terminal.shell, args: terminal.args, cwd: terminal.cwd }
@@ -658,7 +668,7 @@ export default function App() {
     }).catch((e) => setNotice(errorText(e)))
   }, [bridge, createSession])
   // a picture is shown here; with a line number after it, an SVG's text is meant (RFC 0003)
-  const openFile = useCallback((target: FileTarget) => {
+  const openFile = useCallback((target: PaneFile) => {
     if (isPicture(target.path) && target.line === null) setPicture(target)
     else openInEditor(target)
   }, [openInEditor])
@@ -1135,7 +1145,8 @@ export default function App() {
                           onMarkClick={(entry, output, x, y) => setMarkMenu({ entry, output, x, y })}
                           cwd={cwds[id] ?? sessions[id]?.cwd ?? null}
                           local={!sessions[id]?.ssh && !sessions[id]?.remote && !sshTo[id]}
-                          onOpenFile={openFile}
+                          sshHost={sessions[id]?.remote ? null : sshTo[id] ?? sessions[id]?.ssh ?? null}
+                          onOpenFile={(target) => openFile({ ...target, sessionId: id })}
                           production={productionHost(id)}
                           onDestructive={(command, reason) => askDestructive(productionHost(id) ?? 'this host', command, reason)}
                           typingInAll={t.panes.length > 1 && typingIn.includes(t.id)}
@@ -1240,7 +1251,7 @@ export default function App() {
           onClose={closePalette}
         />
       )}
-      {picture && <PictureDialog key={picture.path} path={picture.path} onEditor={() => { setPicture(null); focusPane(); openInEditor(picture) }} onClose={() => { setPicture(null); focusPane() }} />}
+      {picture && <PictureDialog file={picture} onEditor={() => { setPicture(null); focusPane(); openInEditor(picture) }} onClose={() => { setPicture(null); focusPane() }} />}
       {showRecordings && <RecordingsDialog appearance={appearance} dark={dark} onClose={() => { setShowRecordings(false); focusPane() }} />}
       {asks[0] && (
         <GuardDialog

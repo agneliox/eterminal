@@ -15,7 +15,9 @@ import { fontStack, terminalTheme } from '../theme'
 import { CommandBlocks } from '../blocks'
 import type { Block } from '../blocks'
 import { isReply, pastedText, typedSoFar } from '../typing'
+import { titleFolder } from '../filelinks'
 import { fileLinks } from '../filelinks-provider'
+import type { FileTarget } from '../filelinks-provider'
 import type { TerminalAppearance } from '../types'
 import type { CommandEntry, SessionInfo } from '../types'
 
@@ -37,7 +39,6 @@ export type PaneHandle = {
 
 // The output of a marked command, for the menu on its mark (RFC 0006).
 export type MarkedOutput = { copy: () => void; state: 'folded' | 'foldable' | 'short'; toggle: () => void }
-export type FileTarget = { path: string; line: number | null; column: number | null }
 
 type Props = {
   sessionId: string
@@ -51,6 +52,7 @@ type Props = {
   onMarkClick: (entry: CommandEntry, output: MarkedOutput, x: number, y: number) => void
   cwd: string | null
   local: boolean // its files are on this machine, so their names can be opened
+  sshHost: string | null // the machine an ssh in it is connected to
   onOpenFile: (target: FileTarget) => void
   production: string | null // the production host it is on (RFC 0003)
   onDestructive: (command: string, reason: string) => Promise<boolean>
@@ -78,7 +80,7 @@ function appShortcut(event: KeyboardEvent, ctrlR: boolean): string | null {
   return null
 }
 
-export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrlR, onFocus, onShortcut, onMarkClick, onClose, onMenu, registerHandle, cwd, local, onOpenFile, production, onDestructive, typingInAll, onTyped }: Props) {
+export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrlR, onFocus, onShortcut, onMarkClick, onClose, onMenu, registerHandle, cwd, local, sshHost, onOpenFile, production, onDestructive, typingInAll, onTyped }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const termRef = useRef<Terminal | null>(null)
   const searchRef = useRef<SearchAddon | null>(null)
@@ -86,7 +88,9 @@ export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrl
   const ctrlRRef = useRef(ctrlR)
   const shortcutRef = useRef(onShortcut)
   const markRef = useRef(onMarkClick)
-  const latest = useRef({ cwd, local, onOpenFile, production, onDestructive, typingInAll, onTyped })
+  const latest = useRef({ cwd, local, sshHost, onOpenFile, production, onDestructive, typingInAll, onTyped })
+  const remoteFolder = useRef<string | null>(null) // as the other machine last reported it over this ssh
+  useEffect(() => { remoteFolder.current = null }, [sshHost])
   const [finding, setFinding] = useState(false)
   const [query, setQuery] = useState('')
   const [readOnly, setReadOnly] = useState(false) // another device types in this session (RFC 0009)
@@ -97,7 +101,7 @@ export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrl
     ctrlRRef.current = ctrlR
     shortcutRef.current = onShortcut
     markRef.current = onMarkClick
-    latest.current = { cwd, local, onOpenFile, production, onDestructive, typingInAll, onTyped }
+    latest.current = { cwd, local, sshHost, onOpenFile, production, onDestructive, typingInAll, onTyped }
   })
 
   useEffect(() => {
@@ -187,13 +191,20 @@ export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrl
     const shellFolder = term.parser.registerOscHandler(7, (data) => {
       try {
         folder = decodeURIComponent(new URL(data).pathname)
+        if (latest.current.sshHost) remoteFolder.current = folder
       } catch {
         // not a folder
       }
       return false
     })
+    const titles = term.onTitleChange((text) => {
+      const shown = latest.current.sshHost && titleFolder(text)
+      if (shown) remoteFolder.current = shown
+    })
     const links = term.registerLinkProvider(fileLinks(term, {
       enabled: () => latest.current.local,
+      host: () => latest.current.sshHost,
+      hostFolder: () => remoteFolder.current,
       folder: (line) => blocks.cwdAt(line) ?? latest.current.cwd,
       find: bridge.files.find,
       open: (target) => latest.current.onOpenFile(target),
@@ -416,6 +427,7 @@ export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrl
       shellMarks.dispose()
       shellFolder.dispose()
       links.dispose()
+      titles.dispose()
       observer.disconnect()
       bridge.host.request({ t: 'detach', id: sessionId }).catch(() => {})
       term.dispose()

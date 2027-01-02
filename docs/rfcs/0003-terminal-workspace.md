@@ -3,7 +3,8 @@
 - **Status**: Accepted; built with real shells (25 December 2026)
 - **Module**: Terminal workspace (tabs, panes, process panel, status bar, shortcuts)
 - **Needs**: RFC 0002 (the Eloterm host and its pseudo-terminals)
-- **Updated**: 2 January 2027 (command palette, files opened from output, ports, images, production guard, typing in all panes, pictures shown in the window)
+- **Updated**: 2 January 2027 (command palette, files opened from output, ports, images, production guard, typing in all panes, pictures shown in the window, files
+  and pictures in SSH terminals)
 
 ## 1. Summary
 
@@ -108,13 +109,22 @@ All other keys go to the shell.
   column printed after it (`src/app.ts:12:5`, `src/app.ts(12,5)`, Python's `File "x.py", line 3`). Only files that
   exist become links; a relative name is looked up in the folder its command ran in. The editor is set under Settings →
   General: **Automatic** (the first one found), a named editor, or the terminal's own editor in a new tab. The setting
-  stays on this device. Off in SSH tabs and on other machines, whose files are not here.
+  stays on this device. Off in terminals of other machines opened through Eloterm (RFC 0009).
 - **Pictures in output.** Ctrl+click on a picture's name (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO, SVG) shows it in the
   window, made to fit, with its dimensions and file size. **Actual size** shows it pixel for pixel and scrolls; **Open in
   editor** does what Ctrl+click does for other files. Escape, the close button or a click outside closes it. Up to 64 MB.
   A name with a line number (`icon.svg:12`) goes to the editor. The window can read a file only when its name has one of
   these endings, and a script inside an SVG does not run.
 - **Names with spaces** are found in quotes, as `ls` prints them, or alone on a line.
+- **Files and pictures in an SSH terminal**, from a profile or an `ssh` typed by hand. Ctrl+click fetches the file over a
+  second connection, made by the person's own `ssh` with the options of the one running in the terminal. A picture shows
+  in the window. Any other file opens in the editor as a **read-only copy**, which is deleted when Eloterm quits; changes do
+  not go back. Nothing is connected to before the click, so a name is a link when it looks like a file, and a click on one
+  that is not there says so. Up to 64 MB. The second connection never asks for a password: it needs a key `ssh` can use
+  without asking, or a shared connection set up in `~/.ssh/config`. A relative name is looked up in the folder shown by
+  the prompt above it (`ada@web1:~/app$`), else the folder in the window title or reported by the remote shell; when none
+  says it, only full paths are links. The other machine needs a Unix shell. After a second `ssh` typed inside the first,
+  files are looked for on the first machine.
 - **Images.** Programs that print images with sixel or iTerm's protocol (`img2sixel`, `chafa`, `timg`, `imgcat`) show
   them in the terminal. A pane keeps up to 64 MB of them.
 - **Typing in all panes** (Ctrl+Shift+Y): what is typed or pasted in one pane of the tab goes to every pane. Each pane
@@ -177,6 +187,11 @@ All other keys go to the shell.
   failing in another tab is announced, a click opens its tab, a private session stays silent). *Not yet:* commands in
   tabs of other machines (RFC 0009); tried on macOS and Windows. Notices on a phone are in RFC 0009.
 
+- *Built (2 January 2027):* files and pictures in SSH terminals. Checked with the same two test files as the next entry,
+  against a stand-in `ssh` (odd names, a refused, silent or password-only machine, no connection before the click, the copy
+  read-only and deleted), and by reading one picture from a real server with a key. *Not yet:* logins by password; sending
+  changes back; `mosh`; tried on macOS and Windows.
+
 - *Built (2 January 2027):* pictures shown in the window and names with spaces. Checked with the same two test files as
   the next entry (the picture, its fit in wide and narrow windows, actual size, the keyboard, a damaged file, a file that
   is not a picture or is too large). *Not yet:* pictures on other machines and in the web client; tried on macOS and
@@ -207,7 +222,8 @@ All other keys go to the shell.
 - Command palette: `src/components/CommandPalette.tsx`; its actions and ranking in `src/actions.ts`.
 - Files in output: `src/filelinks.ts` (finding names), `src/filelinks-provider.ts` (links), `electron/features/files.cjs`
   and `electron/lib/editors.cjs` (which files exist, starting the editor without a shell,
-  reading a picture); the picture itself in `src/components/PictureDialog.tsx`.
+  reading a picture); the picture itself in `src/components/PictureDialog.tsx`; SSH terminals in
+  `electron/lib/remote-files.cjs`.
 - Ports: `electron/lib/ports.cjs`, `electron/features/ports.cjs`, `src/components/PortsList.tsx`.
 - Production guard: rules in `electron/lib/guard.cjs`, `electron/features/guard.cjs`; hosts in `src/production.ts`;
   question in `src/components/GuardDialog.tsx`. Typing in all panes: `src/typing.ts`.
@@ -251,6 +267,9 @@ All other keys go to the shell.
 | The guard reminds, it does not lock (2 January 2027) | Eloterm sees only characters going to another machine, so it cannot promise to stop a command. Claiming so would be worse than asking about the common ones. |
 | The guard reads the screen's line and the keys typed (2 January 2027) | The keys miss a command recalled with the Up arrow; the screen misses text a shell hides or wraps. Either one being destructive asks. |
 | Pictures open in the window, not the editor (2 January 2027) | A terminal editor shows a picture as raw bytes, and asking for an image program first is a step nobody needs. The editor is one button away. |
+| An SSH terminal connects only on the click (2 January 2027) | Checking names as the mouse passes, as on this computer, would open connections to servers nobody asked for, and fill their logs. |
+| The address comes from the running ssh process (2 January 2027) | Text on the screen is written by the other machine, which could name another address or an option that runs a program here. |
+| A file from a server opens as a read-only copy (2 January 2027) | A copy that could be edited would look saved while the server keeps the old file. |
 | Typing in all panes is never saved (2 January 2027) | Left on by accident, it would send a command where it was not meant. |
 
 ## 5. Open questions

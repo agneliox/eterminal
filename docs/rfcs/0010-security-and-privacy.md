@@ -2,7 +2,8 @@
 
 - **Status**: Accepted; built in part (25 December 2026)
 - **Module**: Cross-cutting: secrets, data leaving the device, AI permissions
-- **Updated**: 2 January 2027 (notices on the computer and the phone; agents answered from another device; runbooks, recordings, the production guard)
+- **Updated**: 2 January 2027 (notices on the computer and the phone; agents answered from another device; runbooks, recordings, the production guard; files
+  from SSH terminals)
 
 ## 1. Summary
 
@@ -50,6 +51,12 @@ other RFCs point to; the window's own rules are in [RFC 0002](0002-architecture-
   network, and keys (`~/.ssh`, cloud credentials), Eloterm's own data and the host's socket hidden (RFC 0008).
 - Outside agents reach Eloterm's terminals only when the person turns it on and allows each agent; they can read (secrets
   masked) and propose a command, never run or type, and never see private tabs (RFC 0008).
+
+**Files from SSH terminals** (RFC 0003): fetched only on the person's click, over a second connection by their own `ssh`.
+Eloterm sees no password or key, and turns off agent, X11 and port forwarding for it. The address and options come from the
+ssh process on this computer, never from the terminal's output. File names, which do come from the output, are sent as
+quoted words to a fixed script, so nothing in a name runs. Copies for the editor are readable only by the person and are
+deleted when Eloterm quits.
 
 **Extensions** ([RFC 0011](0011-vs-code-extensions.md)): run in their own process with the person's permissions;
 installed only from Open VSX (signature checked) or a file the person chooses, with a warning; no access to history, AI

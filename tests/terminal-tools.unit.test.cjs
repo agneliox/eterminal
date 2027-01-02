@@ -13,7 +13,8 @@ const root = tempDirs('tools')
 const guard = require('../electron/lib/guard.cjs')
 const production = require('../src/production.ts')
 const typing = require('../src/typing.ts')
-const { pathsIn } = require('../src/filelinks.ts')
+const { pathsIn, promptFolder, remotePathsIn, titleFolder } = require('../src/filelinks.ts')
+const remoteFiles = require('../electron/lib/remote-files.cjs')
 const runbook = require('../src/runbook.ts')
 const recording = require('../src/recording.ts')
 const { score } = require('../src/actions.ts')
@@ -115,6 +116,70 @@ test('only pictures are read for the window, and never a huge one', async () => 
   await assert.rejects(files.picture('a b.PNG'), /cannot show/)
   await assert.rejects(files.picture(at('gone.png')), /not there any more/)
   await assert.rejects(files.picture(at('big.jpg')), /larger than 64 MB/)
+})
+
+test('the folder on another machine comes from its prompt or title', () => {
+  for (const [line, folder] of [
+    ['ada@web1:~$ ls', '~'], ['ada@web1:~/my app$ ls -1', '~/my app'], ['root@web1:/var/www# ', '/var/www'], ['(venv) ada@web1:/srv$', '/srv'],
+    ['[ada@web1 ~]$ ls', '~'], ['[ada@web1 app]$ ls', null], ['ada@laptop:~/x$ ssh web1', null], ['total 12', undefined], ['mail ada@web1: hello', undefined],
+  ]) assert.equal(promptFolder(line), folder, line)
+  assert.equal(titleFolder('ada@web1: ~/app'), '~/app')
+  assert.equal(titleFolder('vim notes.txt'), null)
+})
+
+test('names in an SSH terminal: only what looks like a file, longer names first', () => {
+  const names = (text, folder = '~') => remotePathsIn(text, folder).map((f) => f.names)
+  assert.deepEqual(names("'my photo.png' a.jpg"), [[`'my photo.png' a.jpg`, 'a.jpg'], ['my photo.png', 'photo.png']])
+  assert.deepEqual(names("'foo.js is broken'"), [['foo.js']])
+  assert.deepEqual(names('my photo.png'), [['my photo.png', 'photo.png']])
+  assert.deepEqual(names('took 1.5 s, v10.0.3, ada@web1:~/app done.'), [])
+  assert.deepEqual(names('a.jpg /srv/b.jpg ~/c.jpg', null), [['/srv/b.jpg'], ['~/c.jpg']], 'a relative name needs a folder')
+  assert.deepEqual(remotePathsIn('src/app.ts:12:5', '/srv').map((f) => [f.names, f.line, f.column]), [[['src/app.ts'], 12, 5]])
+})
+
+test('a second connection uses the options of the first, without its forwards and commands', () => {
+  const parse = (line) => remoteFiles.parseSsh(line.split(' '))
+  assert.deepEqual(parse('/usr/bin/ssh -v -i key -p2222 -tt -L 80:x:80 -o User=ada -o RemoteCommand=top -4J jump web1 top -x'),
+    { options: ['-i', 'key', '-p', '2222', '-o', 'User=ada', '-4', '-J', 'jump'], destination: 'web1' })
+  assert.deepEqual(parse('ssh -p 22 -- web1'), { options: ['-p', '22'], destination: 'web1' })
+  for (const line of ['ssh -W web1:22 jump', 'bash', 'ssh', 'sshd web1', 'ssh -p']) assert.equal(parse(line), null, line)
+})
+
+test('a file is read over ssh whatever its name holds', { skip: process.platform === 'win32' }, async () => {
+  const home = path.join(root, 'there')
+  const odd = `it's $(touch hacked) "x" \`touch hacked\`.png`
+  fs.mkdirSync(path.join(home, 'a b'), { recursive: true })
+  fs.writeFileSync(path.join(home, 'a b', odd), Buffer.from([0, 255, 10, 13]))
+  fs.writeFileSync(path.join(home, '-n.png'), 'dash')
+  fs.closeSync(fs.openSync(path.join(home, 'big.png'), 'w'))
+  fs.truncateSync(path.join(home, 'big.png'), 65 * 1024 * 1024)
+  fs.writeFileSync(path.join(home, 'shut.png'), 'x', { mode: 0 })
+  const fake = path.join(root, 'fake-ssh')
+  fs.writeFileSync(fake, `#!/bin/sh
+case "$*" in
+  *refused*) echo 'ssh: connect to host refused port 22: Connection refused' >&2; exit 255;;
+  *locked*) echo 'ada@locked: Permission denied (publickey).' >&2; exit 255;;
+  *windows*) echo "'sh' is not recognized"; exit 1;;
+  *silent*) exec sleep 5;;
+esac
+echo 'Welcome!'; HOME='${home}' exec sh
+`, { mode: 0o755 })
+  const read = (names, folder = '~', destination = 'web1') => remoteFiles.read({ options: [], destination }, { names, folder }, { command: fake, quiet: 1500 })
+  const got = await read(['nothing.png', odd], '~/a b')
+  assert.deepEqual([got.name, [...got.bytes]], [odd, [0, 255, 10, 13]])
+  assert.ok(!fs.existsSync(path.join(home, 'a b', 'hacked')) && !fs.existsSync(path.join(home, 'hacked')) && !fs.existsSync('hacked'), 'nothing in a name runs')
+  assert.equal(Buffer.from((await read(['-n.png'])).bytes).toString(), 'dash')
+  assert.equal((await read([path.join(home, '-n.png')], null)).bytes.length, 4)
+  await assert.rejects(read(['x.png'], null), /which folder/)
+  await assert.rejects(read(['x.png\ntouch hacked'], '~'), /which folder/)
+  await assert.rejects(read(['a b']), /No file with that name/)
+  await assert.rejects(read(['-n.png'], '/gone'), /No file with that name/)
+  await assert.rejects(read(['big.png']), /larger than 64 MB/)
+  if (process.getuid() !== 0) await assert.rejects(read(['shut.png']), /permission/)
+  await assert.rejects(read(['-n.png'], '~', 'refused'), /Could not connect to refused: .*Connection refused/)
+  await assert.rejects(read(['-n.png'], '~', 'locked'), /without a password/)
+  await assert.rejects(read(['-n.png'], '~', 'windows'), /Unix shell/)
+  await assert.rejects(read(['-n.png'], '~', 'silent'), /stopped answering/)
 })
 
 test('each editor gets the line its own way', () => {

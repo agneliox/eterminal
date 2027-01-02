@@ -72,3 +72,5 @@ Each phase ships complete pieces. Struck-through items are built; the rest is op
    10. ~~Typing in several panes at once (RFC 0003)~~ built 2 January 2027.
 
    All ten ship in 0.1.14 (2 January 2027). Next: trying them on macOS and Windows.
+9. **Files where they are**: ~~pictures in output shown in the window; files and pictures in SSH terminals
+   ([RFC 0003](rfcs/0003-terminal-workspace.md))~~ built 2 January 2027; the same in the web client.
