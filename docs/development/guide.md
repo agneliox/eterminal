@@ -152,6 +152,7 @@ npm run vscode:package
 20. **Files**: in a project folder run `grep -n TODO -r .` or a failing build, and Ctrl+click a file name.
     In a folder with pictures run `ls` and Ctrl+click one: it shows in the window.
     Do the same after `ssh` to a server you reach with a key: the file is fetched on the click.
+    Answer **Turn on** when Eloterm asks about shell integration there: commands get marks, and a runbook runs on the server.
 21. **Ports**: run `python3 -m http.server 8000`; it appears under **Processes** → **Ports in all terminals**.
 22. **Production guard**: `ssh` to a host, then Terminal → **Mark This Host as Production**. Type `rm something` and
     press Enter: Eloterm asks first.

@@ -139,7 +139,7 @@ class AgentAccess {
         // eslint-disable-next-line no-control-regex -- control characters are exactly what is refused
         if (!command.trim() || /[\x00-\x1f\x7f]/.test(command)) throw new Error('A proposed command must be one line, without control characters.')
         if (command.length > 4000) throw new Error('That command is too long.')
-        if (!s.integrated) throw new Error('This terminal has no shell integration, so Eloterm cannot tell whether a program is running in it.')
+        if (!s.integrated && !s.remote) throw new Error('This terminal has no shell integration, so Eloterm cannot tell whether a program is running in it.')
         if (s.current) throw new Error('A command is running in this terminal; propose it when the prompt is back.')
         s.write(`\x05\x15${command}`) // end of line, clear it, then the text: on the line, not run
         return { placed: true, note: 'The command is on the line. The person decides whether to press Enter.' }

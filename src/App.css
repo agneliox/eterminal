@@ -1202,6 +1202,10 @@ select:disabled { cursor: not-allowed; opacity: 0.6; }
 .guard-dialog .setting-code { max-height: 200px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
+/* ---- Machines with shell integration over ssh, in Settings (RFC 0006) ---- */
+.setting-buttons { display: flex; gap: 8px; flex-shrink: 0; }
+.setting-row code { overflow-wrap: anywhere; }
+
 /* ---- Pictures opened from the output (RFC 0003) ---- */
 .picture-dialog { width: fit-content; min-width: min(420px, calc(100vw - 32px)); max-width: calc(100vw - 32px); max-height: 86vh; }
 .picture-dialog .dialog-heading { gap: 12px; }

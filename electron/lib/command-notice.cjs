@@ -34,7 +34,7 @@ function commandNotice({ entry, session, seconds, machine }) {
   // The command goes in the title: some desktops read the body as markup, which would garble "a && b < c".
   return {
     title: entry.command ? `${outcome}: ${shortText(entry.command)}` : `A command ${outcome.toLowerCase()}`,
-    body: `${failed ? `Exit code ${entry.exitCode} after ${time}` : `Took ${time}`} in ${entry.tabTitle}${machine ? ` on ${machine}` : ''}.`,
+    body: `${failed ? `Exit code ${entry.exitCode} after ${time}` : `Took ${time}`} in ${entry.tabTitle}${entry.remote ?? machine ? ` on ${entry.remote ?? machine}` : ''}.`,
   }
 }
 

@@ -21,6 +21,7 @@ export const ACTIONS: { id: string; label: string; keys?: string }[] = [
   { id: 'record', label: 'Start or stop recording this terminal' },
   { id: 'recordings', label: 'Recordings' },
   { id: 'mark-production', label: 'Mark or unmark this SSH host as production' },
+  { id: 'integrate-host', label: 'Turn on shell integration on this SSH host' },
   { id: 'processes', label: 'Processes and ports' },
   { id: 'changes', label: 'Changes', keys: 'Ctrl+Shift+G' },
   { id: 'assistant', label: 'Assistant', keys: 'Ctrl+Shift+A' },

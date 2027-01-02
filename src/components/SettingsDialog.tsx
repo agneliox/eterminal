@@ -232,6 +232,28 @@ function EditorSetting({ settings }: { settings: Settings }) {
   )
 }
 
+// The machines where the person answered about shell integration over ssh (RFC 0006).
+function SshIntegration({ settings }: { settings: Settings }) {
+  const { on, off } = settings.sshIntegration
+  const save = (host: string, where: 'on' | 'off' | null) => eloterm()!.settings.update({ sshIntegration: {
+    on: [...on.filter((h) => h !== host), ...(where === 'on' ? [host] : [])],
+    off: [...off.filter((h) => h !== host), ...(where === 'off' ? [host] : [])],
+  } })
+  return (
+    <>
+      {[...on, ...off].sort().map((host) => (
+        <div className="setting-row" key={host}>
+          <span><code>{host}</code><small>{on.includes(host) ? 'Shell integration turns on when you connect.' : 'Shell integration stays off.'}</small></span>
+          <span className="setting-buttons">
+            <button className="text-button" aria-label={`Turn ${on.includes(host) ? 'off' : 'on'} for ${host}`} onClick={() => save(host, on.includes(host) ? 'off' : 'on')}>Turn {on.includes(host) ? 'off' : 'on'}</button>
+            <button className="text-button" aria-label={`Ask again for ${host}`} onClick={() => save(host, null)}>Ask again</button>
+          </span>
+        </div>
+      ))}
+    </>
+  )
+}
+
 // Hosts marked as production besides the profiles (RFC 0003).
 function ProductionHosts({ settings }: { settings: Settings }) {
   const bridge = eloterm()!
@@ -541,6 +563,7 @@ export function SettingsDialog({ settings, initialSection = 'general', onClose, 
                 )}
                 <h3 className="setting-heading">Sessions</h3>
                 <Toggle label="Shell integration" hint="Needed for history, command marks and AI. Applies to new terminals." checked={settings.shellIntegration === true} onChange={(v) => update({ shellIntegration: v })} />
+                <SshIntegration settings={settings} />
                 <Toggle label="Keep sessions running when the window closes" hint="Reopening the window brings back the same tabs and output." checked={settings.keepSessionsRunning} onChange={(v) => update({ keepSessionsRunning: v })} />
                 <label className="setting-row">
                   <span>Eloterm service<small>For sign-in, sync and opening terminals from other devices (RFC 0005).</small></span>

@@ -490,14 +490,14 @@ export default function App() {
       } else if (event.t === 'cwd') {
         setCwds((c) => ({ ...c, [event.id]: event.cwd }))
       } else if (event.t === 'command-start') {
-        const to = sshDestination(event.command)
+        const to = event.remote ? null : sshDestination(event.command)
         if (to) setSshTo((s) => ({ ...s, [event.id]: to }))
       } else if (event.t === 'recording-stopped') {
         if (event.reason === 'full') setNotice('The recording reached 50 MB and stopped. It is under File → Recordings.')
         else if (event.reason === 'disk') setNotice('The recording stopped: it could not be written to the disk.')
         else setNotice('Recording saved. It is under File → Recordings.')
       } else if (event.t === 'command') {
-        setSshTo((s) => (s[event.id] ? { ...s, [event.id]: null } : s))
+        if (!event.entry.remote) setSshTo((s) => (s[event.id] ? { ...s, [event.id]: null } : s))
         setCommands((c) => ({ ...c, [event.id]: [event.entry, ...(c[event.id] ?? [])].slice(0, 50) }))
       } else if (event.t === 'data' && stripOsc(event.data).includes('\x07')) {
         // A bell from an AI tool usually means it is waiting for the person (RFC 0008).
@@ -637,6 +637,26 @@ export default function App() {
     }
   }, [bridge, paneId, sshTo, sessions, settings?.guard.hosts, findProfile, tab])
 
+  // Shell integration in an SSH terminal (RFC 0006): asked once for each machine, when its prompt first shows.
+  const [remotePrompts, setRemotePrompts] = useState<Record<string, string | null>>({})
+  const sshHostOf = (id: string) => (sessions[id]?.remote ? null : sshTo[id] ?? sessions[id]?.ssh ?? null)
+  const joinRemote = useCallback((id: string, host: string, { asked = false } = {}) => {
+    if (!bridge) return
+    setRemotePrompts((all) => ({ ...all, [id]: null }))
+    bridge.host.request({ t: 'join-remote', id, column: handles.current.get(id)?.promptColumn() ?? null }).then(() => {
+      const { on = [], off = [] } = settings?.sshIntegration ?? {}
+      if (!on.includes(host)) void bridge.settings.update({ sshIntegration: { on: [...on, host], off: off.filter((h) => h !== host) } })
+      if (asked) setNotice(`Shell integration is on for ${host}. It turns on by itself next time.`)
+    }).catch((e) => setNotice(/Unknown request/.test(errorText(e)) ? 'Restart the background process first: it is from an older version.' : errorText(e)))
+  }, [bridge, settings?.sshIntegration])
+  const onRemotePrompt = (id: string) => {
+    const host = sshHostOf(id)
+    if (!host || !settings?.shellIntegration || sessions[id]?.agent || settings.sshIntegration.off.includes(host)) return
+    if (settings.sshIntegration.on.includes(host)) joinRemote(id, host)
+    else setRemotePrompts((all) => ({ ...all, [id]: host }))
+  }
+  const askRemote = paneId && !session?.remoteShell && remotePrompts[paneId] && remotePrompts[paneId] === sshHostOf(paneId) ? remotePrompts[paneId] : null
+
   const toggleRecording = useCallback(() => {
     if (!bridge || !session) return
     if (session.private) return setNotice('A private terminal is never recorded.')
@@ -716,6 +736,13 @@ export default function App() {
         setNotice(result === 'copied' ? 'Output copied.' : result === 'empty' ? 'That command printed nothing.' : 'No finished command to copy from. This needs shell integration.')
         break
       }
+      case 'integrate-host': {
+        const host = paneId ? sshTo[paneId] ?? session?.ssh : null
+        if (!paneId || !host || session?.remote) setNotice('This terminal is not connected to another machine with ssh.')
+        else if (session?.remoteShell) setNotice(`Shell integration is already on for ${host}.`)
+        else joinRemote(paneId, host, { asked: true })
+        break
+      }
       case 'fold-output': if (handle?.toggleFolds() === 'none') setNotice('No output here is long enough to fold.'); break
       case 'type-in-all':
         if (!tab) break
@@ -750,7 +777,7 @@ export default function App() {
       }
       default: break
     }
-  }, [paneId, tab, tabs, activeTab, addTab, closeTab, closePane, splitPane, movePane, moveToNewTab, moveTab, bridge, dark, settings, checkForUpdates, askAssistant, session, typingIn, toggleRecording, markProduction])
+  }, [paneId, tab, tabs, activeTab, addTab, closeTab, closePane, splitPane, movePane, moveToNewTab, moveTab, bridge, dark, settings, checkForUpdates, askAssistant, session, typingIn, toggleRecording, markProduction, sshTo, joinRemote])
 
   useEffect(() => bridge?.app.onMenu(runShortcut), [bridge, runShortcut])
 
@@ -1030,7 +1057,22 @@ export default function App() {
             <button className="text-button" onClick={() => bridge.settings.update({ shellIntegration: false })}>Not now</button>
           </div>
         )}
-        {settings?.shellIntegration && session && !session.integrated && !session.agent && (
+        {askRemote && paneId && (
+          <div className="banner" role="region" aria-label="Shell integration on this host">
+            <div>
+              <strong>Turn on shell integration for {askRemote}?</strong> Eloterm types one line into its shell, which keeps a small
+              script in memory until you disconnect. Commands there then get marks and go into this computer's history.
+            </div>
+            <button className="text-button primary" onClick={() => { joinRemote(paneId, askRemote, { asked: true }); focusPane() }}>Turn on</button>
+            <button className="text-button" onClick={() => {
+              const { on, off } = settings!.sshIntegration
+              void bridge.settings.update({ sshIntegration: { on, off: [...off, askRemote] } })
+              setRemotePrompts((all) => ({ ...all, [paneId]: null }))
+              focusPane()
+            }}>Not now</button>
+          </div>
+        )}
+        {settings?.shellIntegration && session && !session.integrated && !session.agent && !session.ssh && !session.remote && (
           <div className="banner subtle">
             <div>This terminal started before shell integration was on.</div>
             <button className="text-button" onClick={async () => { await addTab(tab?.private); if (tab) closeTab(tab.id) }}>Restart it</button>
@@ -1145,7 +1187,9 @@ export default function App() {
                           onMarkClick={(entry, output, x, y) => setMarkMenu({ entry, output, x, y })}
                           cwd={cwds[id] ?? sessions[id]?.cwd ?? null}
                           local={!sessions[id]?.ssh && !sessions[id]?.remote && !sshTo[id]}
-                          sshHost={sessions[id]?.remote ? null : sshTo[id] ?? sessions[id]?.ssh ?? null}
+                          sshHost={sshHostOf(id)}
+                          remoteShell={sessions[id]?.remoteShell ?? null}
+                          onRemotePrompt={() => onRemotePrompt(id)}
                           onOpenFile={(target) => openFile({ ...target, sessionId: id })}
                           production={productionHost(id)}
                           onDestructive={(command, reason) => askDestructive(productionHost(id) ?? 'this host', command, reason)}

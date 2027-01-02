@@ -28,7 +28,7 @@ const paths = require('./lib/paths.cjs')
 const keychain = require('./lib/keychain.cjs')
 const { idle } = require('./lib/idle.cjs')
 
-const HOST_REQUESTS = new Set(['list', 'create', 'attach', 'detach', 'input', 'take', 'resize', 'rename', 'kill', 'stats', 'last-command', 'record:start', 'record:stop'])
+const HOST_REQUESTS = new Set(['list', 'create', 'attach', 'detach', 'input', 'take', 'resize', 'rename', 'kill', 'stats', 'last-command', 'join-remote', 'record:start', 'record:stop'])
 const SECRET_NAMES = /^(ai\.(anthropic|openai|google|ollama)|mcp\.[A-Za-z0-9_.-]+|github\.token|gitlab\.token)$/
 
 let mainWindow = null
@@ -354,6 +354,7 @@ function buildMenu() {
         { label: 'Type in All Panes', accelerator: 'Ctrl+Shift+Y', click: run('type-in-all') },
         { label: 'Start or Stop Recording', click: run('record') },
         { label: 'Mark This Host as Production', click: run('mark-production') },
+        { label: 'Shell Integration on This Host', click: run('integrate-host') },
         { type: 'separator' },
         { label: 'Move Tab Left', accelerator: 'Ctrl+Shift+PageUp', click: run('move-tab-left') },
         { label: 'Move Tab Right', accelerator: 'Ctrl+Shift+PageDown', click: run('move-tab-right') },

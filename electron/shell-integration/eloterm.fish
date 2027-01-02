@@ -6,6 +6,7 @@ if set -q __eloterm_loaded; or not status is-interactive
     return 0
 end
 set -g __eloterm_loaded 1
+# ---- also sent to the shell of an SSH terminal (RFC 0006); there __eloterm_mark tells its marks from this computer's ----
 set -g __eloterm_running 0
 set -g __eloterm_status 0
 
@@ -20,11 +21,11 @@ end
 
 function __eloterm_preexec --on-event fish_preexec
     if string match -q -- ' *' $argv[1]
-        printf '\e]633;U\a'
+        printf '\e]633;U%s\a' "$__eloterm_mark"
     else
-        printf '\e]633;E;%s\a' (__eloterm_escape $argv[1])
+        printf '\e]633;E;%s%s\a' (__eloterm_escape $argv[1]) "$__eloterm_mark"
     end
-    printf '\e]133;C\a'
+    printf '\e]133;C%s\a' "$__eloterm_mark"
     set -g __eloterm_running 1
 end
 
@@ -34,11 +35,11 @@ end
 
 function __eloterm_prompt --on-event fish_prompt
     if test $__eloterm_running = 1
-        printf '\e]133;D;%s\a' $__eloterm_status
+        printf '\e]133;D;%s%s\a' $__eloterm_status "$__eloterm_mark"
         set -g __eloterm_running 0
     end
     printf '\e]7;file://%s%s\a' $hostname (string escape --style=url -- $PWD)
-    printf '\e]133;A\a'
+    printf '\e]133;A%s\a' "$__eloterm_mark"
 end
 
 # Eloterm's themed prompt (RFC 0004), only when turned on; see eloterm.bash. This file runs after the person's own

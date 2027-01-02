@@ -68,7 +68,7 @@ All other keys go to the shell.
   every option there (jump hosts, keys). The tab takes the profile's name. A split opens the same profile again, and a
   saved workspace remembers it. SSH runs the person's own `ssh` in the tab: passwords and passphrases are typed there,
   and Eloterm keeps none (RFC 0010). The status bar shows `ssh <destination>`. Eloterm's shell integration is not
-  installed on the remote machine, so an SSH tab has no command marks or history. Profiles sync with the settings
+  installed on the remote machine; it can be turned on for a connection, in memory only (RFC 0006). Profiles sync with the settings
   (RFC 0009).
 - **Split & Move** (Terminal menu, the pane's **Split and move** button, a right-click on its title): **Split Up**,
   **Split Down**, **Split Left**, **Split Right** open a new shell on that side of the focused pane, in its folder and
@@ -122,7 +122,8 @@ All other keys go to the shell.
   not go back. Nothing is connected to before the click, so a name is a link when it looks like a file, and a click on one
   that is not there says so. Up to 64 MB. The second connection never asks for a password: it needs a key `ssh` can use
   without asking, or a shared connection set up in `~/.ssh/config`. A relative name is looked up in the folder shown by
-  the prompt above it (`ada@web1:~/app$`), else the folder in the window title or reported by the remote shell; when none
+  the prompt above it (`ada@web1:~/app$`), else the folder in the window title or reported by the remote shell (with
+  shell integration, RFC 0006, the folder each command ran in comes first); when none
   says it, only full paths are links. The other machine needs a Unix shell. After a second `ssh` typed inside the first,
   files are looked for on the first machine.
 - **Images.** Programs that print images with sixel or iTerm's protocol (`img2sixel`, `chafa`, `timg`, `imgcat`) show

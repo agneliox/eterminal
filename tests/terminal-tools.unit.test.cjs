@@ -13,7 +13,7 @@ const root = tempDirs('tools')
 const guard = require('../electron/lib/guard.cjs')
 const production = require('../src/production.ts')
 const typing = require('../src/typing.ts')
-const { pathsIn, promptFolder, remotePathsIn, titleFolder } = require('../src/filelinks.ts')
+const { isPrompt, pathsIn, promptFolder, remotePathsIn, titleFolder } = require('../src/filelinks.ts')
 const remoteFiles = require('../electron/lib/remote-files.cjs')
 const runbook = require('../src/runbook.ts')
 const recording = require('../src/recording.ts')
@@ -125,6 +125,11 @@ test('the folder on another machine comes from its prompt or title', () => {
   ]) assert.equal(promptFolder(line), folder, line)
   assert.equal(titleFolder('ada@web1: ~/app'), '~/app')
   assert.equal(titleFolder('vim notes.txt'), null)
+})
+
+test('only a bare prompt on a named machine counts as one', () => {
+  for (const line of ['ada@web1:~$ ', '[ada@web1 ~]$', 'root@web1:/var/www#', '(venv) ada@web1:~/app$ ', 'ada@web1 ~/app>', 'ada@web1:~%']) assert.ok(isPrompt(line), line)
+  for (const line of ["ada@web1's password: ", "Enter passphrase for key '/home/ada/.ssh/id':", 'ada@web1:~$ ls', '$', '', 'ada@web1 password>', ':', 'Password for ada@web1:', 'mysql>', '-- INSERT --']) assert.ok(!isPrompt(line), line)
 })
 
 test('names in an SSH terminal: only what looks like a file, longer names first', () => {

@@ -41,7 +41,7 @@ export function StatusBar({ session, cwd, home, git, aiTool, onGitClick, typingI
       ) : (
         <span>no repository</span>
       )}
-      <span className="status-shell">{session?.ssh ? `ssh ${session.ssh}` : session?.shell ?? '—'}</span>
+      <span className="status-shell">{session?.remoteShell ?? session?.ssh ? `ssh ${session?.remoteShell ?? session?.ssh}` : session?.shell ?? '—'}</span>
       <span className="status-encoding">UTF-8</span>
       {session && !session.integrated && !session.ssh && <span title="Command history and marks need shell integration">shell integration off</span>}
       {session?.private && <span>private</span>}

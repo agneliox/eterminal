@@ -13,6 +13,7 @@ if [ -n "${__eloterm_loaded-}" ]; then
 fi
 __eloterm_loaded=1
 
+# ---- also sent to the shell of an SSH terminal (RFC 0006); there __eloterm_mark tells its marks from this computer's ----
 # A command typed with a leading space is not recorded (RFC 0006), the shell's own rule.
 case ":${HISTCONTROL-}:" in
   *:ignorespace:* | *:ignoreboth:*) ;;
@@ -68,12 +69,12 @@ __eloterm_preexec() {
   fi
   if [ -n "${number-}" ] && [ "$number" != "$__eloterm_last_history" ]; then
     __eloterm_last_history=$number
-    builtin printf '\e]633;E;%s\a' "$(__eloterm_escape "$command")"
+    builtin printf '\e]633;E;%s%s\a' "$(__eloterm_escape "$command")" "${__eloterm_mark-}"
   else
     # Not in the shell's history (leading space, or history turned off): not recorded.
-    builtin printf '\e]633;U\a'
+    builtin printf '\e]633;U%s\a' "${__eloterm_mark-}"
   fi
-  builtin printf '\e]133;C\a'
+  builtin printf '\e]133;C%s\a' "${__eloterm_mark-}"
   __eloterm_running=1
 }
 
@@ -81,11 +82,11 @@ __eloterm_precmd() {
   local code=$?
   __eloterm_code=$code
   if [ "$__eloterm_running" = 1 ]; then
-    builtin printf '\e]133;D;%s\a' "$code"
+    builtin printf '\e]133;D;%s%s\a' "$code" "${__eloterm_mark-}"
     __eloterm_running=0
   fi
   builtin printf '\e]7;file://%s%s\a' "${HOSTNAME-}" "$(__eloterm_urlpath "$PWD")"
-  builtin printf '\e]133;A\a'
+  builtin printf '\e]133;A%s\a' "${__eloterm_mark-}"
   __eloterm_ready=1
   return $code
 }

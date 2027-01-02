@@ -115,7 +115,7 @@ export function HistorySearch({ sessionId, cwd, home, onPick, onClose }: Props) 
             >
               <span className={`process-dot ${entry.exitCode === 0 ? 'running' : 'failed'}`} />
               <code>{entry.command}</code>
-              <span className="history-meta">{shortPath(entry.cwd, home)}{entry.branch ? ` · ${entry.branch}` : ''} · {formatDate(entry.startedAt)} · {formatDuration(entry.durationMs)}</span>
+              <span className="history-meta">{entry.host?.includes('@') ? `${entry.host}:${entry.cwd ?? ''}` : shortPath(entry.cwd, home)}{entry.branch ? ` · ${entry.branch}` : ''} · {formatDate(entry.startedAt)} · {formatDuration(entry.durationMs)}</span>
               <button className="pane-action" aria-label="Delete entry" title="Delete" onClick={() => eloterm()?.history.delete(entry.id).then(() => setVersion((v) => v + 1))}><Trash2 size={13} /></button>
             </div>
           ))}

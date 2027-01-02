@@ -13,6 +13,7 @@ export type Block = {
   end: IMarker | null // where the output stopped; null while the command runs
   endColumn: number // above 0 when the output did not end with a new line
   cwd: string | null
+  remote: boolean // it ran on the machine an ssh is connected to
 }
 
 type BufferLine = object
@@ -40,8 +41,8 @@ export class CommandBlocks {
     this.movesCursor = movesCursor
   }
 
-  started(cwd: string | null): Block {
-    const block = { start: this.term.registerMarker(-1), end: null, endColumn: 0, cwd }
+  started(cwd: string | null, remote = false): Block {
+    const block = { start: this.term.registerMarker(-1), end: null, endColumn: 0, cwd, remote }
     this.list = this.list.filter((b) => !b.start.isDisposed)
     this.list.push(block)
     return block
@@ -73,8 +74,9 @@ export class CommandBlocks {
   }
 
   // The folder a line of output was written in, for the file names in it.
-  cwdAt(line: number): string | null {
-    return this.live().findLast((b) => b.start.line <= line)?.cwd ?? null
+  cwdAt(line: number, remote = false): string | null {
+    const block = this.live().findLast((b) => b.start.line <= line)
+    return block?.remote === remote ? block.cwd : null
   }
 
   jump(step: -1 | 1): boolean {

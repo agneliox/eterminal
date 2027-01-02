@@ -3,7 +3,7 @@
 - **Status**: Accepted; built (2 January 2027)
 - **Module**: Runbooks (named lists of commands, run step by step)
 - **Needs**: RFC 0003 (terminals), RFC 0006 (shell integration, history), RFC 0009 (sync), RFC 0010 (secrets)
-- **Updated**: 2 January 2027
+- **Updated**: 2 January 2027 (runs in SSH terminals)
 
 ## 1. Summary
 
@@ -29,7 +29,8 @@ for before the run. Runbooks follow the person to their other devices.
 - **Limits.** 200 runbooks, 100 steps each. Two runbooks cannot have the same name.
 - **Sync.** Runbooks sync when sync is on and **Runbooks** is ticked (RFC 0009), end-to-end encrypted. The newest
   change wins, deletions included.
-- It needs shell integration (RFC 0006), which tells Eloterm when a command ended and how.
+- It needs shell integration (RFC 0006), which tells Eloterm when a command ended and how. In a terminal connected to
+  another machine with ssh, the steps run there, and the integration must be on for that machine.
 
 ## 3. Implementation
 
@@ -37,7 +38,8 @@ for before the run. Runbooks follow the person to their other devices.
   continuation, secrets refused, newest change wins), `tests/service.unit.test.cjs` (sync between two devices; the
   server sees no name or command) and `tests/terminal-tools.test.cjs` (the real window: a runbook is written, its blank
   filled, a step fails, is tried again and the rest runs).
-- *Not yet:* runs in SSH tabs, where Eloterm has no shell integration; sharing a runbook with someone else.
+- *Built (2 January 2027):* runs in SSH terminals with shell integration on (RFC 0006).
+- *Not yet:* sharing a runbook with someone else.
 
 **Where the code lives**
 

@@ -3,7 +3,7 @@
 - **Status**: Accepted; built (25 December 2026)
 - **Module**: Command history (record, search, reuse)
 - **Needs**: RFC 0002 (a real shell), RFC 0010 (secret filtering)
-- **Updated**: 2 January 2027 (jump between commands, copy an output, fold long output)
+- **Updated**: 2 January 2027 (shell integration in SSH terminals; jumping, copying and folding output)
 
 ## 1. Summary
 
@@ -35,6 +35,21 @@ OSC 7. Eloterm loads it into each new shell after the person's own setup (`~/.ba
 own files through `ZDOTDIR`; for Fish, after `config.fish` with `--init-command`), once the person turns it on: the first window shows **Turn on shell integration?** with
 **Turn on** and **Not now**, and Settings can change it later. Without it, no history is recorded and a pane says
 "shell integration off" in the status bar.
+
+**In an SSH terminal.** The first time a machine's prompt shows, Eloterm asks **Turn on shell integration for
+ada@web1?** with **Turn on** and **Not now**, and keeps the answer for that machine on this device. With **Turn on**, it
+types one line into that shell, which reads the script with echo off and keeps it in memory; the line is then wiped from the
+screen. Nothing is written on the other machine, and it ends with the connection. On the next connection it turns on by
+itself. Command marks, history, jumping, copying, folding, notices and runbooks (RFC 0014) then work there too.
+
+- It works with any way of logging in, and for an `ssh` typed by hand as for a profile, because it uses the connection that
+  is open.
+- Eloterm types by itself only at an empty prompt that names the machine (`ada@web1:~$`), never at a question or in a
+  full-screen program. Terminal → **Shell Integration on This Host** turns it on at other prompts; it clears the line first.
+- The other shell must be Bash, Zsh or Fish 3.4 or later, and have `base64`. Any other gets only the line, and Eloterm says so.
+- History entries hold the machine (`ada@web1`) and its folder, and follow the privacy rules below.
+- Settings → General → Sessions lists the machines, with **Turn on** or **Turn off** and **Ask again**.
+- A second shell started there (`sudo -i`, `tmux`, another `ssh`) has no integration until it ends.
 
 **Using history**
 
@@ -87,10 +102,17 @@ own files through `ZDOTDIR`; for Fish, after `config.fish` with `--init-command`
   also work on output replayed when the window reopens. *Not yet:* in SSH tabs without shell integration; on Windows
   an output folds only when enough lines have scrolled off the screen.
 
+- *Built (2 January 2027):* shell integration in SSH terminals. Checked with real Bash, Zsh 5.9 and Fish 4.0 behind a
+  stand-in `ssh` (`tests/remote-shell.test.cjs`: exit codes, folders, hidden and masked commands, half a typed command that
+  must not run, forged marks, a shell that cannot take it, and back to this computer), in the real window
+  (`tests/terminal-tools.test.cjs`) and once on a real Debian server. *Not yet:* shells started inside the first one; a Zsh
+  that saves commands starting with a space keeps the typed line in its own history; tried on macOS and Windows.
+
 **Where the code lives**
 
 - Shell integration scripts (`electron/shell-integration/eloterm.bash`, `electron/shell-integration/zsh/`); how they are
-  loaded (`electron/host/session.cjs`).
+  loaded (`electron/host/session.cjs`). Over ssh: `electron/lib/remote-shell.cjs` (the typed line and the script),
+  `joinRemote` and `handleMark` in `electron/host/session.cjs`, `isPrompt` in `src/filelinks.ts`.
 - Marks parser (`electron/lib/osc.cjs`); recording (`electron/host/host.cjs`, `recordCommand`); branch lookup
   (`electron/lib/git-head.cjs`).
 - Store (`electron/lib/history.cjs`, SQLite at `~/.local/share/eloterm/history.sqlite`).
@@ -117,6 +139,11 @@ own files through `ZDOTDIR`; for Fish, after `config.fish` with `--init-command`
 | The window finds a command's line from the shell's marks as it draws them (31 December 2026) | It used the cursor's position when the host's event arrived, which is before the matching output is drawn, so a mark was sometimes missing or on another line. The host's event now only says how the command ended. |
 | Folding takes the lines out of xterm.js's buffer and keeps them (2 January 2027) | xterm.js has no way to hide lines, so this uses parts of it that are not public. If a later version changes them, folding says it cannot and everything else goes on working. |
 | On Windows the prompt never moves when folding (2 January 2027) | Windows keeps its own picture of the screen and writes at fixed places; a prompt moved up would be overwritten. |
+| The script goes through the open connection (2 January 2027) | Starting the remote shell with options of ours would change how people log in and would miss an `ssh` typed by hand and logins by password. |
+| The typed line answers before the script is sent (2 January 2027) | A shell, or a program, that does not understand the line would otherwise run or show the script as text. |
+| Marks over ssh carry a name made for the connection (2 January 2027) | This computer's shell and the other one mark commands in the same terminal. The name tells them apart, and a file shown there cannot pass as a command. |
+| Whether an ssh still runs comes from the process list (2 January 2027) | What the other machine prints cannot end the ssh command here, or make its commands count as this computer's. |
+| Another machine's command with a line break is not kept (2 January 2027) | Put on the line here later, the break could run it. |
 
 ## 5. Open questions
 

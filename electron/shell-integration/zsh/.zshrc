@@ -3,6 +3,7 @@ ZDOTDIR=$ELOTERM_USER_ZDOTDIR
 # From here on zsh reads the person's own .zlogin and history settings.
 ZDOTDIR=$ELOTERM_USER_ZDOTDIR
 
+# ---- also sent to the shell of an SSH terminal (RFC 0006); there __eloterm_mark tells its marks from this computer's ----
 setopt HIST_IGNORE_SPACE
 autoload -Uz add-zsh-hook
 
@@ -18,22 +19,22 @@ __eloterm_running=0
 
 __eloterm_preexec() {
   if [[ $1 == ' '* ]]; then
-    print -n '\e]633;U\a'
+    print -n "\e]633;U${__eloterm_mark-}\a"
   else
-    print -rn -- $'\e]633;E;'"$(__eloterm_escape "$1")"$'\a'
+    print -rn -- $'\e]633;E;'"$(__eloterm_escape "$1")${__eloterm_mark-}"$'\a'
   fi
-  print -n '\e]133;C\a'
+  print -n "\e]133;C${__eloterm_mark-}\a"
   __eloterm_running=1
 }
 
 __eloterm_precmd() {
   local code=$?
   if (( __eloterm_running )); then
-    print -n "\e]133;D;$code\a"
+    print -n "\e]133;D;$code${__eloterm_mark-}\a"
     __eloterm_running=0
   fi
   print -rn -- $'\e]7;file://'"$HOST${PWD// /%20}"$'\a'
-  print -n '\e]133;A\a'
+  print -n "\e]133;A${__eloterm_mark-}\a"
 }
 
 add-zsh-hook preexec __eloterm_preexec

@@ -3,7 +3,7 @@
 - **Status**: Accepted; built in part (25 December 2026)
 - **Module**: Cross-cutting: secrets, data leaving the device, AI permissions
 - **Updated**: 2 January 2027 (notices on the computer and the phone; agents answered from another device; runbooks, recordings, the production guard; files
-  from SSH terminals)
+  from SSH terminals and shell integration there)
 
 ## 1. Summary
 
@@ -57,6 +57,11 @@ Eloterm sees no password or key, and turns off agent, X11 and port forwarding fo
 ssh process on this computer, never from the terminal's output. File names, which do come from the output, are sent as
 quoted words to a fixed script, so nothing in a name runs. Copies for the editor are readable only by the person and are
 deleted when Eloterm quits.
+
+**Shell integration in SSH terminals** (RFC 0006): asked for each machine, and the answer never syncs. The script stays in
+the memory of that shell. Marks from the other machine only describe commands: they can put a command in this computer's
+history, labelled with that machine, but never run anything here. What is meant for this computer (agents, git actions) is
+refused in a terminal connected to another.
 
 **Extensions** ([RFC 0011](0011-vs-code-extensions.md)): run in their own process with the person's permissions;
 installed only from Open VSX (signature checked) or a file the person chooses, with a warning; no access to history, AI

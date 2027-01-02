@@ -15,7 +15,7 @@ import { fontStack, terminalTheme } from '../theme'
 import { CommandBlocks } from '../blocks'
 import type { Block } from '../blocks'
 import { isReply, pastedText, typedSoFar } from '../typing'
-import { titleFolder } from '../filelinks'
+import { isPrompt, titleFolder } from '../filelinks'
 import { fileLinks } from '../filelinks-provider'
 import type { FileTarget } from '../filelinks-provider'
 import type { TerminalAppearance } from '../types'
@@ -31,6 +31,7 @@ export type PaneHandle = {
   find: () => void
   focus: () => void
   writeInput: (text: string) => void
+  promptColumn: () => number | null // where an empty prompt of a named machine ends, when one shows
   receive: (data: string) => void // what was typed in another pane of the tab (RFC 0003)
   jump: (step: -1 | 1) => boolean
   copyOutput: () => 'copied' | 'empty' | 'none'
@@ -53,6 +54,8 @@ type Props = {
   cwd: string | null
   local: boolean // its files are on this machine, so their names can be opened
   sshHost: string | null // the machine an ssh in it is connected to
+  remoteShell: string | null // the same, once its shell has shell integration (RFC 0006)
+  onRemotePrompt: () => void // the other machine's shell shows its prompt, for the first time in this connection
   onOpenFile: (target: FileTarget) => void
   production: string | null // the production host it is on (RFC 0003)
   onDestructive: (command: string, reason: string) => Promise<boolean>
@@ -80,7 +83,7 @@ function appShortcut(event: KeyboardEvent, ctrlR: boolean): string | null {
   return null
 }
 
-export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrlR, onFocus, onShortcut, onMarkClick, onClose, onMenu, registerHandle, cwd, local, sshHost, onOpenFile, production, onDestructive, typingInAll, onTyped }: Props) {
+export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrlR, onFocus, onShortcut, onMarkClick, onClose, onMenu, registerHandle, cwd, local, sshHost, remoteShell, onRemotePrompt, onOpenFile, production, onDestructive, typingInAll, onTyped }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const termRef = useRef<Terminal | null>(null)
   const searchRef = useRef<SearchAddon | null>(null)
@@ -88,9 +91,15 @@ export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrl
   const ctrlRRef = useRef(ctrlR)
   const shortcutRef = useRef(onShortcut)
   const markRef = useRef(onMarkClick)
-  const latest = useRef({ cwd, local, sshHost, onOpenFile, production, onDestructive, typingInAll, onTyped })
+  const latest = useRef({ cwd, local, sshHost, remoteShell, onRemotePrompt, onOpenFile, production, onDestructive, typingInAll, onTyped })
   const remoteFolder = useRef<string | null>(null) // as the other machine last reported it over this ssh
-  useEffect(() => { remoteFolder.current = null }, [sshHost])
+  const askedFor = useRef<string | null>(null) // the connection whose prompt was seen
+  const lookForPrompt = useRef<() => void>(() => {})
+  useEffect(() => {
+    remoteFolder.current = null
+    askedFor.current = null
+    lookForPrompt.current()
+  }, [sshHost])
   const [finding, setFinding] = useState(false)
   const [query, setQuery] = useState('')
   const [readOnly, setReadOnly] = useState(false) // another device types in this session (RFC 0009)
@@ -101,7 +110,7 @@ export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrl
     ctrlRRef.current = ctrlR
     shortcutRef.current = onShortcut
     markRef.current = onMarkClick
-    latest.current = { cwd, local, sshHost, onOpenFile, production, onDestructive, typingInAll, onTyped }
+    latest.current = { cwd, local, sshHost, remoteShell, onRemotePrompt, onOpenFile, production, onDestructive, typingInAll, onTyped }
   })
 
   useEffect(() => {
@@ -175,15 +184,27 @@ export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrl
     // end mark (OSC 133;D), so each result waits in `ended` until xterm.js reads that mark. The line comes from the start
     // mark (OSC 133;C), read when the cursor is just below the command. Output replayed on attach has no results.
     let running: Block | undefined
+    let ssh: Block | undefined
     let folder: string | null = null // as the shell reports it, so a file name is looked up where its command ran
     let ended: CommandEntry[] = []
     let replaying = false
     const shellMarks = term.parser.registerOscHandler(133, (data) => {
-      if (data[0] === 'C') running = blocks.started(folder)
-      else if (data[0] === 'D') {
+      // marks of the other machine's shell, over ssh, carry a name (RFC 0006); its commands lie inside the ssh command here
+      const remote = /;eloterm=[0-9a-f]+$/.test(data)
+      if (remote && running && !running.remote) {
+        ssh = running
+        blocks.ended()
+        running = undefined
+      }
+      if (data[0] === 'C') {
+        if (remote || !latest.current.remoteShell) running = blocks.started(folder, remote)
+      } else if (data[0] === 'D') {
+        if (!replaying && Boolean(ended[0]?.remote) !== remote) return false // a shell there that also makes marks of its own
         const entry = replaying ? undefined : ended.shift()
         blocks.ended()
-        if (running && entry) mark(running, entry)
+        const block = !remote && ssh ? ssh : running
+        if (!remote) ssh = undefined
+        if (block && entry) mark(block, entry)
         running = undefined
       }
       return false
@@ -204,7 +225,7 @@ export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrl
     const links = term.registerLinkProvider(fileLinks(term, {
       enabled: () => latest.current.local,
       host: () => latest.current.sshHost,
-      hostFolder: () => remoteFolder.current,
+      hostFolder: (line) => ({ at: blocks.cwdAt(line, true), now: remoteFolder.current }),
       folder: (line) => blocks.cwdAt(line) ?? latest.current.cwd,
       find: bridge.files.find,
       open: (target) => latest.current.onOpenFile(target),
@@ -263,6 +284,20 @@ export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrl
           for (const next of waiting) type(next)
         })
     }
+    // The other machine's prompt, once the screen has been still for a moment.
+    let quiet: ReturnType<typeof setTimeout> | undefined
+    lookForPrompt.current = () => {
+      clearTimeout(quiet)
+      if (askedFor.current) return
+      quiet = setTimeout(() => {
+        if (disposed || replaying || !latest.current.sshHost || latest.current.remoteShell || askedFor.current) return
+        if (term.buffer.active.type !== 'normal' || !isPrompt(lineOnScreen())) return
+        askedFor.current = latest.current.sshHost
+        latest.current.onRemotePrompt()
+      }, 600)
+    }
+    const written = term.onWriteParsed(() => lookForPrompt.current())
+    const promptColumn = () => (term.buffer.active.type === 'normal' && isPrompt(lineOnScreen()) ? term.buffer.active.cursorX : null)
     let receiving = false // typed in another pane: not sent round again
     const input = term.onData((data) => {
       // the terminal's own answers to programs are not typing; in replayed output the question is long gone
@@ -298,6 +333,7 @@ export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrl
       blocks.reset()
       term.reset()
       running = undefined
+      ssh = undefined
       ended = []
       replaying = true
       term.write(result.snapshot, () => { replaying = false })
@@ -340,7 +376,9 @@ export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrl
       if (!('id' in event) || event.id !== sessionId) return
       if (event.t === 'data') term.write(event.data)
       else if (event.t === 'exit') setExited(event.code)
-      else if (event.t === 'command') ended.push(event.entry)
+      else if (event.t === 'command') {
+        if (!event.entry.cut) ended.push(event.entry) // without an end mark there is none to wait for
+      }
       else if (event.t === 'control') {
         setControl(event.kind)
         // the shell keeps the size of whoever types, so tell it this window's size again
@@ -402,6 +440,7 @@ export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrl
         term.paste(pasted)
         receiving = false
       },
+      promptColumn,
       jump: (step) => blocks.jump(step),
       copyOutput: () => {
         const block = blocks.current()
@@ -428,6 +467,8 @@ export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrl
       shellFolder.dispose()
       links.dispose()
       titles.dispose()
+      written.dispose()
+      clearTimeout(quiet)
       observer.disconnect()
       bridge.host.request({ t: 'detach', id: sessionId }).catch(() => {})
       term.dispose()

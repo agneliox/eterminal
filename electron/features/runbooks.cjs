@@ -98,7 +98,7 @@ function register({ ipcMain, send, host, features }) {
   ipcMain.handle('runbooks:run-step', async (_event, sessionId, command) => {
     const [step] = cleanSteps([command])
     if (!step) throw new Error('This step is empty.')
-    const entry = await host.request({ t: 'run', id: String(sessionId), command: step, timeoutMs: DAY })
+    const entry = await host.request({ t: 'run', id: String(sessionId), command: step, timeoutMs: DAY, remote: true })
     return { exitCode: entry.exitCode, durationMs: entry.durationMs }
   })
 }

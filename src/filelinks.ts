@@ -71,6 +71,10 @@ export function promptFolder(text: string): string | null | undefined {
   if (!m || sshDestination(m[2])) return m ? null : undefined
   return /^(~$|~\/|\/)/.test(m[1]) ? m[1] : null
 }
+// Whether a line is a shell's prompt with nothing typed after it, on a machine named as user@host. Eloterm types into an
+// SSH terminal by itself only then (RFC 0006), so a line it is not sure of, such as a password question, does not count.
+export const isPrompt = (line: string) => /^(?:\([^)]*\) ?)*\[?[\w.-]+@[\w.-]+(?:[: ].*|\]?)[$#%>❯]$/.test(line.trimEnd()) && !/password|passphrase/i.test(line)
+
 export function titleFolder(title: string): string | null {
   return /^[\w.-]+@[\w.-]+: ?(~$|~\/.*|\/.*)/.exec(title)?.[1] ?? null
 }

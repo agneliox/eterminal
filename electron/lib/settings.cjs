@@ -15,6 +15,7 @@ const DEFAULTS = {
   // terminal text: colour scheme (src/theme.ts), font, cursor (RFC 0004)
   terminal: { scheme: 'orbit', fontFamily: '', fontSize: 13, lineHeight: 1.25, cursorStyle: 'block', cursorBlink: true, prompt: 'shell' }, // prompt: 'shell' | 'themed' (RFC 0004)
   shellIntegration: null, // null = not asked yet; true / false after the person answers (RFC 0006)
+  sshIntegration: { on: [], off: [] }, // the machines (user@host) where the person answered (RFC 0006); per device
   keepSessionsRunning: true, // sessions survive closing the window (RFC 0009 part B)
   history: {
     enabled: true,

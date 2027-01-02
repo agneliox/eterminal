@@ -4,6 +4,8 @@
 //   OSC 133;C  command output starts OSC 133;D;<exit code>  command finished
 //   OSC 633;E;<command line>  the command as typed (escaped)      OSC 633;U  command not recorded
 //   OSC 7;file://<host><path>  current folder
+//   OSC 633;J;<name>;<b, z or f>  the shell of an SSH terminal is ready for the script (remote-shell.cjs)
+// Marks from such a shell end in `;eloterm=<name>`, the name made for that connection.
 const MAX_PENDING = 64 * 1024
 
 function unescapeValue(value) {
@@ -11,6 +13,12 @@ function unescapeValue(value) {
 }
 
 function parseBody(body) {
+  const named = /^(133|633);.*;eloterm=([0-9a-f]{32})$/s.exec(body)
+  const event = parseMark(named ? body.slice(0, -41) : body)
+  return event && named ? { ...event, shell: named[2] } : event
+}
+
+function parseMark(body) {
   const semi = body.indexOf(';')
   const code = semi === -1 ? body : body.slice(0, semi)
   const rest = semi === -1 ? '' : body.slice(semi + 1)
@@ -27,6 +35,8 @@ function parseBody(body) {
   }
   if (code === '633') {
     if (rest.startsWith('E;')) return { type: 'command-line', command: unescapeValue(rest.slice(2)) }
+    const join = /^J;([0-9a-f]{32});([bzf]?)$/.exec(rest)
+    if (join) return { type: 'join', name: join[1], kind: join[2] }
     if (rest === 'U') return { type: 'command-unrecorded' }
     return null
   }

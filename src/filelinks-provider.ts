@@ -8,7 +8,7 @@ export type FileTarget = { path: string; line: number | null; column: number | n
 type Options = {
   enabled: () => boolean
   host: () => string | null // where an SSH terminal is connected
-  hostFolder: () => string | null // the folder there, when no prompt above the line shows it
+  hostFolder: (line: number) => { at: string | null; now: string | null } // the folder there: of the line's command, and the last one reported
   folder: (line: number) => string | null
   find: (cwd: string | null, names: string[]) => Promise<(string | null)[]>
   open: (target: FileTarget) => void
@@ -48,7 +48,8 @@ export function fileLinks(term: Terminal, { enabled, host, hostFolder, folder, f
           const line = buffer.getLine(y)
           if (line && !line.isWrapped) shown = promptFolder(line.translateToString(true))
         }
-        const cwd = shown ?? hostFolder()
+        const known = hostFolder(first)
+        const cwd = known.at ?? shown ?? known.now
         const full = (path: string) => (cwd && !/^(\/|~\/)/.test(path) ? `${cwd.replace(/\/$/, '')}/${path.replace(/^\.\//, '')}` : path)
         return callback(remotePathsIn(text, cwd).filter(onRow).map((f) => ({
           range: { start: cells[f.start], end: cells[f.end - 1] },

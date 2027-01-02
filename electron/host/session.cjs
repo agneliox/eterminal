@@ -10,9 +10,13 @@ const pty = require('node-pty')
 const { OscScanner, stripAnsi } = require('../lib/osc.cjs')
 const { currentBranch } = require('../lib/git-head.cjs')
 const profiles = require('../lib/profiles.cjs')
+const { ProcSampler } = require('../lib/procstats.cjs')
+const { runningSsh } = require('../lib/remote-files.cjs')
+const remoteShell = require('../lib/remote-shell.cjs')
 
 const SCROLLBACK_LIMIT = 2 * 1024 * 1024
 const OUTPUT_TAIL_LIMIT = 16 * 1024
+const JOIN_TIMEOUT = 10000
 // the shell reads these itself, so never from inside the app's archive (RFC 0002, RFC 0006)
 const integrationDir = require('../lib/paths.cjs').unpacked(path.join(__dirname, '..', 'shell-integration'))
 
@@ -88,6 +92,10 @@ class Session extends EventEmitter {
     this.recorder = null // while the person records this terminal (RFC 0015)
     this.scanner = new OscScanner()
     this.current = null
+    this.remote = null // the machine whose shell sends marks over ssh: { name, destination, cwd }
+    this.remotes = new Map() // every shell joined here, by the name in its marks
+    this.outer = null // the ssh command, while a remote shell's commands are the current ones
+    this.joining = null
     this.pendingCommand = undefined
     this.lastCommand = null
     this.oscHost = os.hostname()
@@ -140,16 +148,89 @@ class Session extends EventEmitter {
       if (event.type === 'output-start' && this.current) {
         // The output often arrives in the same chunk as the mark: keep what follows the mark.
         const mark = data.lastIndexOf('\x1b]133;C')
-        if (mark !== -1) this.current.output = data.slice(mark + '\x1b]133;C'.length + 1)
+        const end = data.indexOf('\x07', mark)
+        if (mark !== -1 && end !== -1) this.current.output = data.slice(end + 1)
       }
     }
     this.emit('data', data)
   }
 
+  // Whether an ssh runs in the foreground here, from the system's process list: never from what the terminal shows.
+  sshInForeground() {
+    return runningSsh(new ProcSampler().sample(this.pid).processes)
+  }
+
+  // Turns on shell integration in the shell of the machine this terminal is connected to (RFC 0006). The window asks for
+  // it only while the screen shows that shell's prompt.
+  joinRemote(column) {
+    const ssh = this.sshInForeground()
+    if (!ssh) return Promise.reject(new Error('This terminal is not connected to another machine with ssh.'))
+    if (this.remote) return Promise.resolve(this.remote.destination)
+    if (this.joining && !this.joining.late) return Promise.reject(new Error('Shell integration is already being turned on here.'))
+    const name = crypto.randomBytes(16).toString('hex')
+    return new Promise((resolve, reject) => {
+      const joining = { name, late: false, resolve: () => { clearTimeout(timer); this.joining = null; resolve(ssh.destination) } }
+      joining.reject = (message) => { clearTimeout(timer); joining.late = true; reject(new Error(message)) }
+      const timer = setTimeout(() => joining.reject(`The shell on ${ssh.destination} did not answer. Shell integration works in Bash, Zsh and Fish 3.4 or later.`), JOIN_TIMEOUT)
+      this.joining = joining
+      this.remotes.set(name, { name, destination: ssh.destination, cwd: null })
+      this.write(remoteShell.opening(name, { column, cols: this.cols }))
+    })
+  }
+
+  // From here on, commands are those of the other machine's shell; the ssh command itself goes on underneath.
+  enterRemote(remote) {
+    if (!this.remote) {
+      this.outer = this.current
+      this.current = null
+    }
+    this.pendingCommand = undefined
+    this.remote = remote
+    this.emit('remote')
+  }
+
+  leaveRemote() {
+    if (!this.remote) return
+    if (this.current) this.finishCommand(null, true) // "exit", or what ran when the connection dropped
+    this.current = this.outer
+    this.outer = null
+    this.remote = null
+    this.pendingCommand = undefined
+    this.emit('remote')
+  }
+
   handleMark(event) {
+    if (event.type === 'join') {
+      if (this.joining?.name !== event.name) return
+      if (this.joining.late) this.write('.\r') // gave up already: let the shell go on
+      else if (!event.kind) this.joining.reject('Shell integration works in Bash, Zsh and Fish. That machine uses another shell.')
+      else this.write(remoteShell.answer(event.kind, event.name))
+      return
+    }
+    if (event.shell) {
+      const remote = this.remotes.get(event.shell)
+      if (!remote) return
+      if (this.remote !== remote) this.enterRemote(remote)
+      if (this.joining?.name === event.shell) this.joining.resolve()
+    } else if (event.type === 'cwd' && this.joining && !this.joining.late) {
+      this.remotes.get(this.joining.name).cwd = event.cwd // its folder comes just before its first mark
+      return
+    } else if (this.remote) {
+      if (event.type === 'cwd') {
+        this.remote.cwd = event.cwd
+        return
+      }
+      // an end mark without a name is this computer's shell, once its ssh has ended
+      if (event.type !== 'command-end' || this.sshInForeground()) return
+      this.leaveRemote()
+    } else if (this.current && /\bssh\b/.test(this.current.command ?? 'ssh') && /^(command-|output-)/.test(event.type) && this.sshInForeground()) {
+      return // a shell on the other machine that marks its commands itself, as Fish 4 does: not the end of the ssh here
+    }
     switch (event.type) {
       case 'command-line':
-        this.pendingCommand = event.command
+        // a line break in another machine's command could run it when it is put on the line here later
+        // eslint-disable-next-line no-control-regex
+        this.pendingCommand = this.remote && /[\x00-\x1f\x7f-\x9f]/.test(event.command) ? null : event.command
         break
       case 'command-unrecorded':
         this.pendingCommand = null
@@ -159,44 +240,19 @@ class Session extends EventEmitter {
           command: this.pendingCommand,
           recorded: typeof this.pendingCommand === 'string' && this.pendingCommand.trim() !== '',
           startedAt: Date.now(),
-          cwd: this.cwd,
+          cwd: this.remote ? this.remote.cwd : this.cwd,
           output: '',
           capturing: true,
         }
         this.pendingCommand = undefined
-        this.emit('command-start', { command: this.current.recorded ? this.current.command : null, cwd: this.cwd })
+        this.emit('command-start', { command: this.current.recorded ? this.current.command : null, cwd: this.current.cwd, remote: this.remote?.destination })
         break
-      case 'command-end': {
-        if (!this.current) break
-        const finished = this.current
-        this.current = null
-        // The next prompt often arrives in the same chunk as the end mark: keep only what came before it. Zsh and Fish
-        // also print an end-of-line mark (%, # or ⏎, spaces, then a carriage return) just before it (RFC 0006).
-        const end = finished.output.lastIndexOf('\x1b]133;D')
-        const raw = end === -1 ? finished.output : finished.output.slice(0, end)
-        const outputTail = stripAnsi(raw).replace(/[%#⏎] {2,}\r[^\n]*$/, '').slice(-OUTPUT_TAIL_LIMIT)
-        const entry = {
-          id: crypto.randomUUID(),
-          command: finished.recorded ? finished.command : null,
-          recorded: finished.recorded && !this.privateSession,
-          cwd: finished.cwd,
-          startedAt: finished.startedAt,
-          durationMs: Date.now() - finished.startedAt,
-          exitCode: event.exitCode,
-          sessionId: this.id,
-          tabTitle: this.name,
-          device: os.hostname(),
-          host: this.oscHost,
-          branch: currentBranch(finished.cwd),
-          outputTail,
-        }
-        this.lastCommand = entry
-        this.emit('command', entry)
+      case 'command-end':
+        if (this.current) this.finishCommand(event.exitCode)
         break
-      }
       case 'cwd':
         this.oscHost = event.host || this.oscHost
-        // from now on the shell reports its own folder, which also holds for SSH (RFC 0003)
+        // from now on the shell reports its own folder (RFC 0003)
         this.cwdReported = true
         if (event.cwd && event.cwd !== this.cwd) {
           this.cwd = event.cwd
@@ -206,6 +262,36 @@ class Session extends EventEmitter {
       default:
         break
     }
+  }
+
+  // `cut`: no end mark is in the output, because the connection ended first
+  finishCommand(exitCode, cut = false) {
+    const finished = this.current
+    this.current = null
+    // The next prompt often arrives in the same chunk as the end mark: keep only what came before it. Zsh and Fish
+    // also print an end-of-line mark (%, # or ⏎, spaces, then a carriage return) just before it (RFC 0006).
+    const end = finished.output.lastIndexOf('\x1b]133;D')
+    const raw = end === -1 ? finished.output : finished.output.slice(0, end)
+    const outputTail = stripAnsi(raw).replace(/[%#⏎] {2,}\r[^\n]*$/, '').slice(-OUTPUT_TAIL_LIMIT)
+    const entry = {
+      id: crypto.randomUUID(),
+      command: finished.recorded ? finished.command : null,
+      recorded: finished.recorded && !this.privateSession,
+      cwd: finished.cwd,
+      startedAt: finished.startedAt,
+      durationMs: Date.now() - finished.startedAt,
+      exitCode,
+      sessionId: this.id,
+      tabTitle: this.name,
+      device: os.hostname(),
+      host: this.remote ? this.remote.destination : this.oscHost,
+      branch: this.remote ? null : currentBranch(finished.cwd),
+      outputTail,
+      ...(this.remote && { remote: this.remote.destination }),
+      ...(cut && { cut: true }),
+    }
+    this.lastCommand = entry
+    this.emit('command', entry)
   }
 
   write(data) {
@@ -260,6 +346,7 @@ class Session extends EventEmitter {
       sandboxed: this.sandboxed,
       profile: this.profile,
       ssh: this.ssh,
+      remoteShell: this.remote?.destination ?? null,
       recording: Boolean(this.recorder),
     }
   }

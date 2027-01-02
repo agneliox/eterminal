@@ -19,6 +19,7 @@ export type SessionInfo = {
   agent: boolean
   profile?: string | null
   ssh?: string | null // user@host of an SSH session (RFC 0003)
+  remoteShell?: string | null // the machine whose shell has shell integration over ssh (RFC 0006)
   recording?: boolean // the person is recording it (RFC 0015)
   remote?: boolean // a session of another machine, opened from this window (RFC 0009)
   machine?: string
@@ -39,6 +40,8 @@ export type CommandEntry = {
   host: string | null
   branch: string | null
   outputTail?: string | null
+  remote?: string // it ran in an SSH terminal, on this machine (RFC 0006)
+  cut?: boolean // the connection ended before the command did
   deleted?: boolean
 }
 
@@ -57,7 +60,7 @@ export type HostEvent =
   | { t: 'data'; id: string; data: string }
   | { t: 'exit'; id: string; code: number }
   | { t: 'cwd'; id: string; cwd: string }
-  | { t: 'command-start'; id: string; command: string | null; cwd: string }
+  | { t: 'command-start'; id: string; command: string | null; cwd: string; remote?: string }
   | { t: 'command'; id: string; entry: CommandEntry }
   | { t: 'sessions'; sessions: SessionInfo[] }
   | { t: 'control'; id: string; controller: string | null; kind: string | null }
@@ -99,6 +102,7 @@ export type Settings = {
   theme: 'system' | 'dark' | 'light' | LookId
   screensaver: { kind: ScreensaverKind; idleMinutes: number }
   shellIntegration: boolean | null
+  sshIntegration: { on: string[]; off: string[] } // user@host of machines the person answered for (RFC 0006)
   keepSessionsRunning: boolean
   history: { enabled: boolean; secretAction: 'mask' | 'drop'; keepFailedOutput: boolean; ctrlR: boolean; keepDays: number }
   ai: {

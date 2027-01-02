@@ -10,6 +10,7 @@ const paths = require('../lib/paths.cjs')
 const ndjson = require('../lib/ndjson.cjs')
 const { Session } = require('./session.cjs')
 const { ProcSampler } = require('../lib/procstats.cjs')
+const { runningSsh } = require('../lib/remote-files.cjs')
 const { HistoryStore } = require('../lib/history.cjs')
 const { maskSecrets } = require('../lib/secrets.cjs')
 const { stripAnsi } = require('../lib/osc.cjs')
@@ -109,6 +110,7 @@ class Host {
     session.on('data', (data) => this.broadcast(session.id, { t: 'data', id: session.id, data }))
     session.on('cwd', (cwd) => this.broadcast(session.id, { t: 'cwd', id: session.id, cwd }, { attachedOnly: false }))
     session.on('command-start', (info) => this.broadcast(session.id, { t: 'command-start', id: session.id, ...info }, { attachedOnly: false }))
+    session.on('remote', () => this.broadcastSessions())
     session.on('command', (entry) => this.recordCommand(session, entry))
     session.on('exit', (code) => {
       this.broadcast(session.id, { t: 'exit', id: session.id, code }, { attachedOnly: false })
@@ -156,9 +158,18 @@ class Host {
 
   // Runs a command visibly in a session and resolves when shell integration reports it finished
   // (used by agents, RFC 0008, and git actions, RFC 0007).
-  runCommand(session, command, timeoutMs = 10 * 60 * 1000) {
+  // `remote`: the caller knows the command may run on the machine the terminal is connected to
+  runCommand(session, command, timeoutMs = 10 * 60 * 1000, remote = false) {
     return new Promise((resolve, reject) => {
-      if (!session.integrated) {
+      if (session.remote && !remote) {
+        reject(new Error(`This terminal is connected to ${session.remote.destination}. Use a terminal on this computer.`))
+        return
+      }
+      if (!session.remote && session.sshInForeground()) {
+        reject(new Error('This terminal is connected to another machine without shell integration. Turn it on with Terminal → Shell Integration on This Host.'))
+        return
+      }
+      if (!session.integrated && !session.remote) {
         reject(new Error('This session has no shell integration, so the result of a command cannot be read.'))
         return
       }
@@ -247,6 +258,8 @@ class Host {
       case 'stats': {
         const s = requireSession()
         const figures = this.samplers.get(s.id).sample(s.pid)
+        // without shell integration on this computer, only the process list says that the ssh ended
+        if (s.remote && !runningSsh(figures.processes)) s.leaveRemote()
         // the shell's own report wins (it knows the remote folder over SSH); without shell integration the folder comes
         // from the system, since the starting folder goes stale after the first cd (RFC 0003)
         return { ...figures, uptimeMs: Date.now() - s.createdAt, cwd: s.cwdReported ? s.cwd : figures.cwd || s.cwd }
@@ -263,8 +276,11 @@ class Host {
       }
       case 'run': {
         requireLocal()
-        return this.runCommand(requireSession(), String(message.command), message.timeoutMs)
+        return this.runCommand(requireSession(), String(message.command), message.timeoutMs, message.remote === true)
       }
+      case 'join-remote':
+        requireLocal()
+        return requireSession().joinRemote(message.column)
       case 'record:start': {
         requireLocal()
         const s = requireSession()

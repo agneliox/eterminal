@@ -17,7 +17,8 @@ Each phase ships complete pieces. Struck-through items are built; the rest is op
    ([RFC 0010](rfcs/0010-security-and-privacy.md)); profiles and SSH hosts in the tab model; moving tabs~~ built 25 December
    2026.
    - **Command history** ([RFC 0006](rfcs/0006-command-history.md)): ~~shell integration, local database, search,
-     private tabs~~ built 25 December 2026; Fish, importing shell history.
+     private tabs, Fish, importing shell history~~ built 25 December 2026; ~~shell
+     integration in SSH terminals~~ built 2 January 2027.
    - **Git** ([RFC 0007](rfcs/0007-version-control.md)): ~~branch and changes in the status bar, the Changes panel;
      GitHub and GitLab pull requests and checks; merge conflict help~~ built 25 December 2026; an Eloterm OAuth app on
      both.
