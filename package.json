@@ -1,7 +1,7 @@
 {
   "name": "eloterm",
   "private": true,
-  "version": "0.1.17",
+  "version": "0.1.18",
   "license": "MIT",
   "description": "A terminal emulator with sessions that outlive the window, AI help, sync and live sharing",
   "homepage": "https://github.com/agneliox/eloterm",

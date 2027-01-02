@@ -1,7 +1,7 @@
 # Installing Eloterm
 
 Eloterm's packages are on the [releases page](https://github.com/agneliox/eloterm/releases/latest). The commands below
-install version 0.1.17; for a later version, change the version in the file names. Each file on the releases page shows
+install version 0.1.18; for a later version, change the version in the file names. Each file on the releases page shows
 its SHA-256 checksum next to it, so you can check a download before you open it (shown for each system below).
 
 The packages are not signed yet, so macOS and Windows warn the first time you open Eloterm; how to get past each
@@ -16,20 +16,20 @@ There are two packages. Use the **.deb** on Debian and Ubuntu; use the **AppImag
 Download the package. This only saves the file in the current folder; nothing is installed yet:
 
 ```bash
-curl -LO https://github.com/agneliox/eloterm/releases/download/v0.1.17/eloterm-0.1.17-amd64.deb
+curl -LO https://github.com/agneliox/eloterm/releases/download/v0.1.18/eloterm-0.1.18-amd64.deb
 ```
 
 Check it (compare with the checksum on the releases page):
 
 ```bash
-sha256sum eloterm-0.1.17-amd64.deb
+sha256sum eloterm-0.1.18-amd64.deb
 ```
 
 Install it, from the folder where you downloaded it. Keep the `./`: without it, `apt` looks for a package of that name
 online instead of using your file. `apt` also installs what Eloterm needs, including `libsecret-tools` for the keychain:
 
 ```bash
-sudo apt install ./eloterm-0.1.17-amd64.deb
+sudo apt install ./eloterm-0.1.18-amd64.deb
 ```
 
 Open **Eloterm** from the applications menu, or start it from a terminal (`eloterm: command not found` means the
@@ -51,25 +51,25 @@ sudo apt remove eloterm
 Download it:
 
 ```bash
-curl -LO https://github.com/agneliox/eloterm/releases/download/v0.1.17/eloterm-0.1.17-x86_64.AppImage
+curl -LO https://github.com/agneliox/eloterm/releases/download/v0.1.18/eloterm-0.1.18-x86_64.AppImage
 ```
 
 Check it (compare with the checksum on the releases page):
 
 ```bash
-sha256sum eloterm-0.1.17-x86_64.AppImage
+sha256sum eloterm-0.1.18-x86_64.AppImage
 ```
 
 Make it runnable:
 
 ```bash
-chmod +x eloterm-0.1.17-x86_64.AppImage
+chmod +x eloterm-0.1.18-x86_64.AppImage
 ```
 
 Start it:
 
 ```bash
-./eloterm-0.1.17-x86_64.AppImage
+./eloterm-0.1.18-x86_64.AppImage
 ```
 
 The AppImage updates itself when you allow update checks. Saving keys and sign-ins needs `secret-tool`; if Eloterm says
@@ -102,19 +102,19 @@ uname -m
 Download the one for your Mac. Apple silicon:
 
 ```bash
-curl -LO https://github.com/agneliox/eloterm/releases/download/v0.1.17/eloterm-0.1.17-arm64.dmg
+curl -LO https://github.com/agneliox/eloterm/releases/download/v0.1.18/eloterm-0.1.18-arm64.dmg
 ```
 
 Intel:
 
 ```bash
-curl -LO https://github.com/agneliox/eloterm/releases/download/v0.1.17/eloterm-0.1.17-x64.dmg
+curl -LO https://github.com/agneliox/eloterm/releases/download/v0.1.18/eloterm-0.1.18-x64.dmg
 ```
 
 Check it (compare with the checksum on the releases page; use the name of the file you downloaded):
 
 ```bash
-shasum -a 256 eloterm-0.1.17-arm64.dmg
+shasum -a 256 eloterm-0.1.18-arm64.dmg
 ```
 
 Open the .dmg and drag **Eloterm** into **Applications**.
@@ -133,22 +133,22 @@ To remove Eloterm, move it from Applications to the Bin.
 ## Windows
 
 Download the installer from the [releases page](https://github.com/agneliox/eloterm/releases/latest)
-(`eloterm-setup-0.1.17-x64.exe`), or in PowerShell:
+(`eloterm-setup-0.1.18-x64.exe`), or in PowerShell:
 
 ```powershell
-Invoke-WebRequest -Uri https://github.com/agneliox/eloterm/releases/download/v0.1.17/eloterm-setup-0.1.17-x64.exe -OutFile eloterm-setup-0.1.17-x64.exe
+Invoke-WebRequest -Uri https://github.com/agneliox/eloterm/releases/download/v0.1.18/eloterm-setup-0.1.18-x64.exe -OutFile eloterm-setup-0.1.18-x64.exe
 ```
 
 Check it (compare with the checksum on the releases page):
 
 ```powershell
-Get-FileHash eloterm-setup-0.1.17-x64.exe -Algorithm SHA256
+Get-FileHash eloterm-setup-0.1.18-x64.exe -Algorithm SHA256
 ```
 
 Run it:
 
 ```powershell
-.\eloterm-setup-0.1.17-x64.exe
+.\eloterm-setup-0.1.18-x64.exe
 ```
 
 Windows SmartScreen shows **Windows protected your PC** because the installer is not signed: choose **More info**, then
